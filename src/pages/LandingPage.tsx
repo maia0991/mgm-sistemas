@@ -77,18 +77,18 @@ export default function LandingPage() {
           Sistema para locadora grátis por 7 dias, sem cartão
         </div>
 
-        {/* TÍTULO PRINCIPAL DE ALTO IMPACTO */}
+        {/* TÍTULO PRINCIPAL DE ALTO IMPACTO (Focado no problema do cliente) */}
         <h2 className="text-4xl font-black tracking-tight text-foreground sm:text-5xl md:text-6xl md:leading-[1.12]">
-          Controle sua locadora de andaimes e equipamentos{" "}
+          Chega de controlar seus aluguéis no papel.{" "}
           <span className="bg-gradient-to-r from-blue-600 via-cyan-500 to-blue-500 dark:from-blue-400 dark:via-cyan-400 dark:to-blue-500 bg-clip-text text-transparent">
-            em um só lugar
+            Gerencie sua locadora inteira em um só lugar.
           </span>
         </h2>
 
-        {/* SUBTÍTULO COM SUAS REGRAS DE PLANO E TESTE */}
+        {/* SUBTÍTULO COM REGRAS DE PLANO E TESTE */}
         <p className="mx-auto mt-6 max-w-3xl text-base font-normal leading-relaxed text-muted-foreground sm:text-lg">
           Cadastre frota, locatários, contratos e financeiro e teste a operação de verdade. 
-          depois do teste, assine por apenas <strong className="text-foreground font-bold">R$ 49,90 por mês</strong>.
+          Depois do teste, assine por apenas <strong className="text-foreground font-bold">R$ 49,90 por mês</strong>.
         </p>
 
         {/* BOTÕES DE AÇÃO */}

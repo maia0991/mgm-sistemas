@@ -618,15 +618,13 @@ export default function ComprovanteLocacaoPage() {
               </tr>
             )}
 
-            <tr className="text-xl">
-              <td
-                colSpan={3}
-                className="pt-4 text-right font-black uppercase text-blue-700"
-              >
-                Saldo:
-              </td>
-              <td className="border-b-4 border-blue-700 pt-4 text-right font-mono font-black text-blue-700">
-                {formatCurrency(saldo)}
+            <tr>
+              <td colSpan={4} className="pt-4">
+                <div className="flex items-center w-full text-xl font-black uppercase text-blue-700">
+                  <span>Saldo:</span>
+                  <div className="flex-1 border-b-4 border-blue-700 mx-3 self-end mb-1"></div>
+                  <span className="font-mono">{formatCurrency(saldo)}</span>
+                </div>
               </td>
             </tr>
           </tfoot>
@@ -673,7 +671,7 @@ export default function ComprovanteLocacaoPage() {
                 <span>{formatCurrency(item.subtotal)}</span>
               </div>
               <div className="text-[9px] text-gray-600">
-                {item.tipo === "mensal" ? `${item.mesesContrato} mês(es)` : `${item.diasItem} diária(s)`} - {formatCurrency(item.valorFechado)} un
+                {item.tipo === "mensal" ? `${item.mesesContrato} mês(es)` : `${item.diasItem} diária(s)`} • {formatCurrency(item.valorFechado)} un
               </div>
             </div>
           ))}
