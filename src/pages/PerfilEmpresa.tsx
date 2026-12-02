@@ -42,6 +42,7 @@ export default function PerfilEmpresaPage() {
     whatsapp: "",
     email: "",
     endereco: "",
+    chave_pix: "",
   });
 
   const [logoEmpresa, setLogoEmpresa] = useState<string | null>(null);
@@ -108,6 +109,7 @@ export default function PerfilEmpresaPage() {
           email?: string | null;
           endereco?: string | null;
           logo_url?: string | null;
+          chave_pix?: string | null;
         };
 
         setForm({
@@ -117,6 +119,7 @@ export default function PerfilEmpresaPage() {
           whatsapp: maskPhone(perfil.whatsapp || ""),
           email: perfil.email || "",
           endereco: perfil.endereco || "",
+          chave_pix: perfil.chave_pix || "",
         });
 
         setLogoEmpresa(perfil.logo_url || null);
@@ -180,6 +183,7 @@ export default function PerfilEmpresaPage() {
         whatsapp: form.whatsapp,
         email: form.email,
         endereco: form.endereco,
+        chave_pix: form.chave_pix.trim() || null,
         logo_url: logoEmpresa,
         locadora_id: locadoraId,
       };
@@ -309,6 +313,19 @@ export default function PerfilEmpresaPage() {
               value={form.endereco}
               onChange={(e) => setForm({ ...form, endereco: e.target.value })}
             />
+          </div>
+
+          <div>
+            <Label>Chave Pix</Label>
+            <Input
+              placeholder="CNPJ, e-mail, telefone ou chave aleatória"
+              value={form.chave_pix}
+              onChange={(e) => setForm({ ...form, chave_pix: e.target.value })}
+            />
+            <p className="mt-1 text-xs text-muted-foreground">
+              Vai junto nas mensagens de cobrança pelo WhatsApp, para o cliente
+              pagar na hora.
+            </p>
           </div>
         </div>
 

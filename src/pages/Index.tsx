@@ -13,6 +13,7 @@ import { format } from "date-fns";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
+import { useAuth } from "@/contexts/AuthContext";
 
 type ClienteResumo = {
   nome_completo?: string | null;
@@ -31,6 +32,7 @@ type LocacaoDashboardItem = {
   data_inicio?: string | null;
   data_previsao_entrega?: string | null;
   valor_total_final?: number | string | null;
+  valor_total_pago?: number | string | null;
   clientes?: ClienteResumo | null;
   itens_locacao?: ItemLocacaoResumo[] | null;
 };
@@ -44,6 +46,12 @@ type EquipamentoDashboardItem = {
 
 export default function Dashboard() {
   const navigate = useNavigate();
+  const { locadoraId } = useAuth();
+
+  const [empresa, setEmpresa] = useState<{
+    nome_empresa?: string | null;
+    chave_pix?: string | null;
+  } | null>(null);
 
   const [locacoes, setLocacoes] = useState<LocacaoDashboardItem[]>([]);
   const [equipamentos, setEquipamentos] = useState<EquipamentoDashboardItem[]>([]);
@@ -52,6 +60,24 @@ export default function Dashboard() {
   useEffect(() => {
     void fetchData();
   }, []);
+
+  // Nome da locadora e chave Pix para as mensagens de cobrança.
+  useEffect(() => {
+    if (!locadoraId) return;
+    void supabase
+      .from("perfil_empresa")
+      .select("nome_empresa, chave_pix")
+      .eq("locadora_id", locadoraId)
+      .limit(1)
+      .maybeSingle()
+      .then(({ data, error }) => {
+        if (error) {
+          console.error("Erro ao carregar perfil da empresa:", error);
+          return;
+        }
+        setEmpresa(data ?? null);
+      });
+  }, [locadoraId]);
 
   async function fetchData() {
     try {
@@ -217,12 +243,24 @@ export default function Dashboard() {
     );
 
     const dataFormatada = formatDate(dataEntrega);
-    const prefixo = "🤖 *Aviso automático - MGM Sistemas*\n\n";
+    const nomeLocadora = empresa?.nome_empresa?.trim();
+    const prefixo = nomeLocadora ? `*${nomeLocadora}*\n\n` : "";
+
+    // Valor em aberto do contrato (total do contrato menos o que já foi pago).
+    const saldo =
+      Number(locacao.valor_total_final || 0) -
+      Number(locacao.valor_total_pago || 0);
+    const chavePix = empresa?.chave_pix?.trim();
+    const blocoPagamento =
+      saldo > 0.009
+        ? `\n\n💰 Valor em aberto do contrato: *${formatCurrency(saldo)}*` +
+          (chavePix ? `\nPix para pagamento: *${chavePix}*` : "")
+        : "";
 
     if (diffDias < 0) {
       return `${prefixo}Olá ${nome}, tudo bem?
 
-Verificamos que a locação nº ${contrato} venceu em ${dataFormatada} e ainda consta em aberto.
+Verificamos que a locação nº ${contrato} venceu em ${dataFormatada} e ainda consta em aberto.${blocoPagamento}
 
 Pedimos que responda esta mensagem para regularização ou agendamento da devolução.
 
@@ -232,7 +270,7 @@ Estamos à disposição!`;
     if (diffDias === 0) {
       return `${prefixo}Olá ${nome}, tudo bem?
 
-Verificamos que a locação nº ${contrato} vence hoje, ${dataFormatada}.
+Verificamos que a locação nº ${contrato} vence hoje, ${dataFormatada}.${blocoPagamento}
 
 Caso precise renovar ou agendar a devolução, responda esta mensagem.
 
