@@ -11,6 +11,8 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 //
 // Regras:
 // - só locadoras ativas, com "cobrança automática" ligada e fora do teste;
+// - o valor vem do plano da locadora (tabela public.planos); plano sem
+//   preço definido é pulado;
 // - gera quando faltam DIAS_ANTES dias ou menos para o vencimento
 //   (ou se já venceu e não há cobrança);
 // - nunca gera duas vezes: se já existe cobrança pendente, ou paga para o
@@ -55,9 +57,6 @@ serve(async (req) => {
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const mpToken = Deno.env.get("MERCADO_PAGO_ACCESS_TOKEN");
-    const valorMensalidade = Number(
-      Deno.env.get("VALOR_MENSALIDADE") ?? "49.90"
-    );
 
     if (!mpToken) return json({ error: "MERCADO_PAGO_ACCESS_TOKEN ausente" }, 500);
 
@@ -93,6 +92,23 @@ serve(async (req) => {
 
     if (!autorizado) return json({ error: "Não autorizado" }, 401);
 
+    // --- Preço de cada plano (tabela public.planos) -----------------------
+    const { data: planos, error: planosError } = await supabase
+      .from("planos")
+      .select("codigo, valor");
+
+    if (planosError) {
+      console.error("Erro ao buscar planos", planosError);
+      return json({ error: "Erro ao buscar planos" }, 500);
+    }
+
+    const valorDoPlano = (plano: string | null): number | null => {
+      const p = (plano || "").trim().toLowerCase();
+      const codigo = ["master", "pro"].includes(p) ? p : "basico";
+      const v = planos?.find((x) => x.codigo === codigo)?.valor;
+      return v === null || v === undefined ? null : Number(v);
+    };
+
     // --- Seleção das locadoras ------------------------------------------
     const hoje = hojeSaoPaulo();
     const limite = somarDias(hoje, DIAS_ANTES);
@@ -127,6 +143,15 @@ serve(async (req) => {
 
       if (!loc.email) {
         resultado.puladas.push({ locadora: nome, motivo: "sem e-mail" });
+        continue;
+      }
+
+      const valorMensalidade = valorDoPlano(loc.plano);
+      if (!valorMensalidade || valorMensalidade <= 0) {
+        resultado.puladas.push({
+          locadora: nome,
+          motivo: "plano sem preço definido",
+        });
         continue;
       }
 

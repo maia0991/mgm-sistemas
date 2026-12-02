@@ -135,11 +135,12 @@ serve(async (req: Request) => {
       password = senhaGerada;
     }
 
+    const planoPedido = String(body.plano ?? "").trim().toLowerCase();
     const plano = isTrial
       ? TRIAL_PLAN
-      : body.plano
-        ? String(body.plano).trim()
-        : null;
+      : ["basico", "master", "pro"].includes(planoPedido)
+        ? planoPedido
+        : "basico";
     const data_vencimento = isTrial
       ? dateInSaoPauloPlusDays(TRIAL_DAYS)
       : body.data_vencimento

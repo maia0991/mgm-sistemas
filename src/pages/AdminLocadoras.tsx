@@ -7,6 +7,12 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import {
+  PLANOS_PAGOS,
+  normalizarPlano,
+  nomePlano,
+  formatarValorPlano,
+} from "@/lib/planos";
+import {
   Pencil,
   Ban,
   CheckCircle,
@@ -34,7 +40,6 @@ interface Locadora {
 }
 
 const PLANO_TESTE = "teste";
-const PLANO_PERMANENTE = "mensal";
 const DIAS_TESTE = 7;
 
 // Datas no formato AAAA-MM-DD usando o fuso do navegador.
@@ -78,7 +83,7 @@ const initialForm = {
   nome: "",
   email: "",
   telefone: "",
-  plano: "",
+  plano: "basico",
   data_vencimento: "",
   senha: "",
 };
@@ -104,6 +109,23 @@ export default function AdminLocadorasPage() {
   const [form, setForm] = useState(initialForm);
   const [trialMode, setTrialMode] = useState(false);
   const [credenciais, setCredenciais] = useState<Credenciais | null>(null);
+  // Locadora de teste sendo convertida em cliente (escolha do plano).
+  const [permanenteLoc, setPermanenteLoc] = useState<Locadora | null>(null);
+  // Valor mensal de cada plano (tabela public.planos).
+  const [valoresPlanos, setValoresPlanos] = useState<Record<string, number | null>>({});
+
+  useEffect(() => {
+    // public.planos ainda não está nos tipos gerados do Supabase.
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    void (supabase as any)
+      .from("planos")
+      .select("codigo, valor")
+      .then(({ data }: { data: { codigo: string; valor: number | null }[] | null }) => {
+        const mapa: Record<string, number | null> = {};
+        for (const p of data ?? []) mapa[p.codigo] = p.valor;
+        setValoresPlanos(mapa);
+      });
+  }, []);
 
   // Estados para o modal de redefinir senha da locadora
   const [openPasswordModal, setOpenPasswordModal] = useState(false);
@@ -207,7 +229,7 @@ export default function AdminLocadorasPage() {
       nome: locadora.nome || "",
       email: locadora.email || "",
       telefone: locadora.telefone || "",
-      plano: locadora.plano || "",
+      plano: normalizarPlano(locadora.plano),
       data_vencimento: locadora.data_vencimento || "",
       senha: "",
     });
@@ -301,7 +323,7 @@ export default function AdminLocadorasPage() {
             nome: form.nome.trim(),
             email: form.email.trim() || null,
             telefone: form.telefone.trim() || null,
-            plano: form.plano.trim() || null,
+            plano: normalizarPlano(form.plano),
             data_vencimento: form.data_vencimento || null,
           })
           .eq("id", editing.id);
@@ -329,7 +351,7 @@ export default function AdminLocadorasPage() {
                   nome: form.nome.trim(),
                   email: form.email.trim(),
                   telefone: form.telefone.trim() || null,
-                  plano: form.plano.trim() || null,
+                  plano: normalizarPlano(form.plano),
                   data_vencimento: form.data_vencimento || null,
                   password: form.senha.trim(),
                 },
@@ -389,24 +411,18 @@ export default function AdminLocadorasPage() {
   }
 
   // Mantém a MESMA conta (login, clientes, equipamentos e locações)
-  // e só troca o plano de teste para o plano pago.
-  async function tornarPermanente(loc: Locadora) {
+  // e troca o plano de teste pelo plano pago escolhido.
+  async function tornarPermanente(
+    loc: Locadora,
+    plano: "basico" | "master" | "pro"
+  ) {
     const novoVencimento = hojeMaisMeses(1);
-    const confirmou = window.confirm(
-      `Tornar a conta "${loc.nome}" permanente?\n\n` +
-        `• Plano: ${PLANO_PERMANENTE} (R$ 49,90/mês)\n` +
-        `• Próximo vencimento: ${novoVencimento.split("-").reverse().join("/")}\n` +
-        `• Cobrança Pix automática ligada (gerada 5 dias antes do vencimento)\n` +
-        `• Login e todos os dados cadastrados no teste continuam iguais.`
-    );
-
-    if (!confirmou) return;
 
     try {
       const { error } = await supabase
         .from("locadoras")
         .update({
-          plano: PLANO_PERMANENTE,
+          plano,
           data_vencimento: novoVencimento,
           ativo: true,
           bloqueio_parcial: false,
@@ -420,7 +436,10 @@ export default function AdminLocadorasPage() {
         return;
       }
 
-      toast.success(`"${loc.nome}" agora é cliente permanente!`);
+      setPermanenteLoc(null);
+      toast.success(
+        `"${loc.nome}" agora é cliente do plano ${nomePlano(plano)}!`
+      );
       await fetchLocadoras();
     } catch (error) {
       console.error(error);
@@ -732,7 +751,7 @@ export default function AdminLocadorasPage() {
                   </p>
 
                   <p className="text-sm text-muted-foreground">
-                    Plano: {l.plano || "—"}
+                    Plano: {nomePlano(l.plano)}
                   </p>
 
                   <p className="text-sm text-muted-foreground">
@@ -810,7 +829,7 @@ export default function AdminLocadorasPage() {
 
               <div className="flex flex-wrap gap-2 pt-2">
                 {isTeste(l) && (
-                  <Button type="button" onClick={() => tornarPermanente(l)}>
+                  <Button type="button" onClick={() => setPermanenteLoc(l)}>
                     <BadgeCheck className="mr-2 h-4 w-4" />
                     Tornar permanente
                   </Button>
@@ -959,7 +978,7 @@ export default function AdminLocadorasPage() {
                 <div className="space-y-2">
                   <Label>Plano</Label>
 
-                  <Input
+                  <select
                     value={form.plano}
                     onChange={(e) =>
                       setForm((prev) => ({
@@ -967,7 +986,21 @@ export default function AdminLocadorasPage() {
                         plano: e.target.value,
                       }))
                     }
-                  />
+                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                  >
+                    {form.plano === "teste" && (
+                      <option value="teste">Teste (7 dias)</option>
+                    )}
+                    {PLANOS_PAGOS.map((p) => (
+                      <option key={p.codigo} value={p.codigo}>
+                        {p.nome} — {formatarValorPlano(valoresPlanos[p.codigo])}
+                      </option>
+                    ))}
+                  </select>
+                  <p className="text-xs text-muted-foreground">
+                    {PLANOS_PAGOS.find((p) => p.codigo === form.plano)?.descricao ??
+                      "Conta de teste."}
+                  </p>
                 </div>
 
                 <div className="space-y-2">
@@ -1054,6 +1087,53 @@ export default function AdminLocadorasPage() {
                     {savingPassword ? "Salvando..." : "Atualizar Senha"}
                   </Button>
                 </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {permanenteLoc && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+            <div className="w-full max-w-lg rounded-2xl bg-card p-6 shadow-2xl">
+              <div className="mb-2 flex items-center justify-between">
+                <h2 className="text-xl font-bold">
+                  Tornar permanente: {permanenteLoc.nome}
+                </h2>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => setPermanenteLoc(null)}
+                >
+                  <X className="h-4 w-4" />
+                </Button>
+              </div>
+
+              <p className="mb-4 text-sm text-muted-foreground">
+                Escolha o plano. O login e todos os dados cadastrados no teste
+                continuam iguais. Próximo vencimento:{" "}
+                {hojeMaisMeses(1).split("-").reverse().join("/")}, com a cobrança
+                Pix automática ligada.
+              </p>
+
+              <div className="space-y-2">
+                {PLANOS_PAGOS.map((p) => (
+                  <button
+                    key={p.codigo}
+                    type="button"
+                    onClick={() => tornarPermanente(permanenteLoc, p.codigo)}
+                    className="w-full rounded-xl border p-4 text-left transition-colors hover:border-primary hover:bg-primary/5"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold">{p.nome}</span>
+                      <span className="text-sm text-muted-foreground">
+                        {formatarValorPlano(valoresPlanos[p.codigo])}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      {p.descricao}
+                    </p>
+                  </button>
+                ))}
               </div>
             </div>
           </div>
