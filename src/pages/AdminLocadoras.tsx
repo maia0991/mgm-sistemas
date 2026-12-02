@@ -16,6 +16,9 @@ import {
   ShieldCheck,
   Trash2,
   KeyRound,
+  Clock,
+  BadgeCheck,
+  Copy,
 } from "lucide-react";
 
 interface Locadora {
@@ -27,6 +30,47 @@ interface Locadora {
   data_vencimento?: string | null;
   email?: string | null;
   telefone?: string | null;
+}
+
+const PLANO_TESTE = "teste";
+const PLANO_PERMANENTE = "mensal";
+const DIAS_TESTE = 7;
+
+// Datas no formato AAAA-MM-DD usando o fuso do navegador.
+function toISODateLocal(d: Date) {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+function hojeMaisMeses(meses: number) {
+  const d = new Date();
+  const dia = d.getDate();
+  d.setDate(1);
+  d.setMonth(d.getMonth() + meses);
+  const ultimoDia = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+  d.setDate(Math.min(dia, ultimoDia));
+  return toISODateLocal(d);
+}
+
+function diasRestantes(dataVencimento?: string | null) {
+  if (!dataVencimento) return null;
+  const hoje = new Date();
+  hoje.setHours(0, 0, 0, 0);
+  const venc = new Date(dataVencimento + "T00:00:00");
+  return Math.ceil((venc.getTime() - hoje.getTime()) / 86400000);
+}
+
+function isTeste(l: { plano?: string | null }) {
+  return (l.plano || "").trim().toLowerCase() === PLANO_TESTE;
+}
+
+interface Credenciais {
+  nome: string;
+  email: string;
+  senha: string | null;
+  vencimento: string | null;
 }
 
 const initialForm = {
@@ -57,6 +101,8 @@ export default function AdminLocadorasPage() {
   const [saving, setSaving] = useState(false);
   const [editing, setEditing] = useState<Locadora | null>(null);
   const [form, setForm] = useState(initialForm);
+  const [trialMode, setTrialMode] = useState(false);
+  const [credenciais, setCredenciais] = useState<Credenciais | null>(null);
 
   // Estados para o modal de redefinir senha da locadora
   const [openPasswordModal, setOpenPasswordModal] = useState(false);
@@ -140,12 +186,21 @@ export default function AdminLocadorasPage() {
 
   function openCreateModal() {
     setEditing(null);
+    setTrialMode(false);
+    setForm(initialForm);
+    setOpenModal(true);
+  }
+
+  function openTrialModal() {
+    setEditing(null);
+    setTrialMode(true);
     setForm(initialForm);
     setOpenModal(true);
   }
 
   function handleEdit(locadora: Locadora) {
     setEditing(locadora);
+    setTrialMode(false);
 
     setForm({
       nome: locadora.nome || "",
@@ -162,6 +217,7 @@ export default function AdminLocadorasPage() {
   function closeModal() {
     setOpenModal(false);
     setEditing(null);
+    setTrialMode(false);
     setForm(initialForm);
   }
 
@@ -222,12 +278,13 @@ export default function AdminLocadorasPage() {
         return;
       }
 
-      if (!form.senha.trim()) {
+      // No teste a senha é opcional: se ficar vazia, o sistema gera uma.
+      if (!trialMode && !form.senha.trim()) {
         toast.error("Informe a senha inicial da locadora");
         return;
       }
 
-      if (form.senha.trim().length < 6) {
+      if (form.senha.trim() && form.senha.trim().length < 6) {
         toast.error("A senha inicial deve ter pelo menos 6 caracteres");
         return;
       }
@@ -259,14 +316,22 @@ export default function AdminLocadorasPage() {
         const { data, error } = await supabase.functions.invoke(
           "create-locadora-user",
           {
-            body: {
-              nome: form.nome.trim(),
-              email: form.email.trim(),
-              telefone: form.telefone.trim() || null,
-              plano: form.plano.trim() || null,
-              data_vencimento: form.data_vencimento || null,
-              password: form.senha.trim(),
-            },
+            body: trialMode
+              ? {
+                  trial: true,
+                  nome: form.nome.trim(),
+                  email: form.email.trim(),
+                  telefone: form.telefone.trim() || null,
+                  password: form.senha.trim() || undefined,
+                }
+              : {
+                  nome: form.nome.trim(),
+                  email: form.email.trim(),
+                  telefone: form.telefone.trim() || null,
+                  plano: form.plano.trim() || null,
+                  data_vencimento: form.data_vencimento || null,
+                  password: form.senha.trim(),
+                },
           }
         );
 
@@ -299,7 +364,17 @@ export default function AdminLocadorasPage() {
           return;
         }
 
-        toast.success("Locadora criada com sucesso!");
+        if (trialMode) {
+          setCredenciais({
+            nome: form.nome.trim(),
+            email: form.email.trim().toLowerCase(),
+            senha: data?.senha_gerada ?? (form.senha.trim() || null),
+            vencimento: data?.data_vencimento ?? null,
+          });
+          toast.success(`Conta de teste de ${DIAS_TESTE} dias criada!`);
+        } else {
+          toast.success("Locadora criada com sucesso!");
+        }
       }
 
       closeModal();
@@ -309,6 +384,67 @@ export default function AdminLocadorasPage() {
       toast.error("Erro inesperado ao salvar locadora");
     } finally {
       setSaving(false);
+    }
+  }
+
+  // Mantém a MESMA conta (login, clientes, equipamentos e locações)
+  // e só troca o plano de teste para o plano pago.
+  async function tornarPermanente(loc: Locadora) {
+    const novoVencimento = hojeMaisMeses(1);
+    const confirmou = window.confirm(
+      `Tornar a conta "${loc.nome}" permanente?\n\n` +
+        `• Plano: ${PLANO_PERMANENTE} (R$ 49,90/mês)\n` +
+        `• Próximo vencimento: ${novoVencimento.split("-").reverse().join("/")}\n` +
+        `• Login e todos os dados cadastrados no teste continuam iguais.`
+    );
+
+    if (!confirmou) return;
+
+    try {
+      const { error } = await supabase
+        .from("locadoras")
+        .update({
+          plano: PLANO_PERMANENTE,
+          data_vencimento: novoVencimento,
+          ativo: true,
+          bloqueio_parcial: false,
+        })
+        .eq("id", loc.id);
+
+      if (error) {
+        console.error("Erro ao tornar permanente:", error);
+        toast.error("Erro ao tornar a conta permanente");
+        return;
+      }
+
+      toast.success(`"${loc.nome}" agora é cliente permanente!`);
+      await fetchLocadoras();
+    } catch (error) {
+      console.error(error);
+      toast.error("Erro inesperado");
+    }
+  }
+
+  function mensagemAcesso(c: Credenciais) {
+    const venc = c.vencimento
+      ? c.vencimento.split("-").reverse().join("/")
+      : "";
+    return (
+      `Pronto, ${c.nome}! Seu acesso de teste já está liberado.\n\n` +
+      `Site: https://www.tecmgm.com.br\n` +
+      `Login: ${c.email}\n` +
+      (c.senha ? `Senha: ${c.senha}\n` : "") +
+      (venc ? `Teste válido até: ${venc}\n` : "") +
+      `\nQualquer dúvida é só me chamar aqui.`
+    );
+  }
+
+  async function copiarMensagem(c: Credenciais) {
+    try {
+      await navigator.clipboard.writeText(mensagemAcesso(c));
+      toast.success("Mensagem copiada!");
+    } catch {
+      toast.error("Não foi possível copiar. Selecione o texto e copie.");
     }
   }
 
@@ -441,10 +577,17 @@ export default function AdminLocadorasPage() {
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <h1 className="text-3xl font-bold">Locadoras</h1>
 
-          <Button type="button" onClick={openCreateModal}>
-            <Plus className="mr-2 h-4 w-4" />
-            Nova Locadora
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="outline" onClick={openTrialModal}>
+              <Clock className="mr-2 h-4 w-4" />
+              Teste {DIAS_TESTE} dias
+            </Button>
+
+            <Button type="button" onClick={openCreateModal}>
+              <Plus className="mr-2 h-4 w-4" />
+              Nova Locadora
+            </Button>
+          </div>
         </div>
 
         <div className="space-y-3">
@@ -517,7 +660,30 @@ export default function AdminLocadorasPage() {
             <div key={l.id} className="space-y-3 rounded-xl border p-4">
               <div className="flex items-start justify-between gap-4">
                 <div className="space-y-1">
-                  <p className="font-semibold">{l.nome}</p>
+                  <p className="flex flex-wrap items-center gap-2 font-semibold">
+                    {l.nome}
+                    {isTeste(l) &&
+                      (() => {
+                        const dias = diasRestantes(l.data_vencimento);
+                        const vencido = dias !== null && dias < 0;
+                        return (
+                          <span
+                            className={
+                              "rounded-full px-2 py-0.5 text-xs font-medium " +
+                              (vencido
+                                ? "bg-destructive/15 text-destructive"
+                                : "bg-amber-500/15 text-amber-600")
+                            }
+                          >
+                            {vencido
+                              ? "Teste vencido"
+                              : dias === null
+                                ? "Teste"
+                                : `Teste · ${dias} ${dias === 1 ? "dia" : "dias"}`}
+                          </span>
+                        );
+                      })()}
+                  </p>
 
                   <p className="text-sm text-muted-foreground">
                     Status login: {l.ativo ? "Ativa" : "Bloqueada"}
@@ -606,6 +772,13 @@ export default function AdminLocadorasPage() {
               </div>
 
               <div className="flex flex-wrap gap-2 pt-2">
+                {isTeste(l) && (
+                  <Button type="button" onClick={() => tornarPermanente(l)}>
+                    <BadgeCheck className="mr-2 h-4 w-4" />
+                    Tornar permanente
+                  </Button>
+                )}
+
                 <Button
                   type="button"
                   variant="outline"
@@ -642,7 +815,11 @@ export default function AdminLocadorasPage() {
             <div className="w-full max-w-lg rounded-2xl bg-card p-6 shadow-2xl">
               <div className="mb-4 flex items-center justify-between">
                 <h2 className="text-xl font-bold">
-                  {editing ? "Editar Locadora" : "Nova Locadora"}
+                  {editing
+                    ? "Editar Locadora"
+                    : trialMode
+                      ? `Conta de teste (${DIAS_TESTE} dias)`
+                      : "Nova Locadora"}
                 </h2>
 
                 <Button type="button" variant="ghost" onClick={closeModal}>
@@ -651,6 +828,14 @@ export default function AdminLocadorasPage() {
               </div>
 
               <div className="space-y-4">
+                {trialMode && (
+                  <p className="rounded-lg bg-muted p-3 text-sm text-muted-foreground">
+                    A conta fica liberada por {DIAS_TESTE} dias. Se o cliente
+                    fechar, use <strong>Tornar permanente</strong> na lista: o
+                    login e os dados continuam os mesmos.
+                  </p>
+                )}
+
                 <div className="space-y-2">
                   <Label>Nome</Label>
 
@@ -682,7 +867,15 @@ export default function AdminLocadorasPage() {
 
                 {!editing && (
                   <div className="space-y-2">
-                    <Label>Senha inicial</Label>
+                    <Label>
+                      Senha inicial
+                      {trialMode && (
+                        <span className="font-normal text-muted-foreground">
+                          {" "}
+                          (deixe vazio para gerar automaticamente)
+                        </span>
+                      )}
+                    </Label>
 
                     <Input
                       type="password"
@@ -711,6 +904,8 @@ export default function AdminLocadorasPage() {
                   />
                 </div>
 
+                {!trialMode && (
+                <>
                 <div className="space-y-2">
                   <Label>Plano</Label>
 
@@ -739,6 +934,8 @@ export default function AdminLocadorasPage() {
                     }
                   />
                 </div>
+                </>
+                )}
 
                 <div className="flex justify-end gap-2 pt-2">
                   <Button
@@ -807,6 +1004,51 @@ export default function AdminLocadorasPage() {
                     {savingPassword ? "Salvando..." : "Atualizar Senha"}
                   </Button>
                 </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {credenciais && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+            <div className="w-full max-w-lg rounded-2xl bg-card p-6 shadow-2xl">
+              <div className="mb-4 flex items-center justify-between">
+                <h2 className="text-xl font-bold">Acesso de teste criado</h2>
+
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => setCredenciais(null)}
+                >
+                  <X className="h-4 w-4" />
+                </Button>
+              </div>
+
+              <p className="mb-2 text-sm text-muted-foreground">
+                Envie esta mensagem para o cliente. A senha não aparece de
+                novo depois que esta janela for fechada.
+              </p>
+
+              <pre className="whitespace-pre-wrap rounded-lg bg-muted p-3 text-sm">
+                {mensagemAcesso(credenciais)}
+              </pre>
+
+              <div className="flex justify-end gap-2 pt-4">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setCredenciais(null)}
+                >
+                  Fechar
+                </Button>
+
+                <Button
+                  type="button"
+                  onClick={() => copiarMensagem(credenciais)}
+                >
+                  <Copy className="mr-2 h-4 w-4" />
+                  Copiar mensagem
+                </Button>
               </div>
             </div>
           </div>

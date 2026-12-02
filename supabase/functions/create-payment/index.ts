@@ -14,15 +14,6 @@ serve(async (req) => {
   }
 
   try {
-    const { cobranca_id, email } = await req.json();
-
-    if (!cobranca_id || !email) {
-      return new Response(
-        JSON.stringify({ error: "cobranca_id e email são obrigatórios" }),
-        { status: 400, headers: corsHeaders }
-      );
-    }
-
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
     const mpToken = Deno.env.get("MERCADO_PAGO_ACCESS_TOKEN");
@@ -50,6 +41,45 @@ serve(async (req) => {
 
     const supabase = createClient(supabaseUrl, serviceKey);
 
+    // Somente o administrador logado pode gerar cobranças Pix
+    // (tela Admin → Pagamentos).
+    const token = (req.headers.get("Authorization") ?? "")
+      .replace(/^Bearer\s+/i, "")
+      .trim();
+    const { data: callerData, error: callerError } = token
+      ? await supabase.auth.getUser(token)
+      : { data: null, error: new Error("sem token") };
+
+    if (callerError || !callerData?.user?.id) {
+      return new Response(JSON.stringify({ error: "Não autorizado" }), {
+        status: 401,
+        headers: corsHeaders,
+      });
+    }
+
+    const { data: adminRole } = await supabase
+      .from("user_roles")
+      .select("id")
+      .eq("user_id", callerData.user.id)
+      .eq("role", "admin")
+      .maybeSingle();
+
+    if (!adminRole) {
+      return new Response(
+        JSON.stringify({ error: "Apenas administradores podem gerar cobranças" }),
+        { status: 403, headers: corsHeaders }
+      );
+    }
+
+    const { cobranca_id, email } = await req.json();
+
+    if (!cobranca_id || !email) {
+      return new Response(
+        JSON.stringify({ error: "cobranca_id e email são obrigatórios" }),
+        { status: 400, headers: corsHeaders }
+      );
+    }
+
     const { data: cobranca, error: cobrancaError } = await supabase
       .from("cobrancas_locadoras")
       .select("*")
@@ -58,11 +88,15 @@ serve(async (req) => {
 
     if (cobrancaError || !cobranca) {
       return new Response(
-        JSON.stringify({
-          error: "Cobrança não encontrada",
-          details: cobrancaError,
-        }),
+        JSON.stringify({ error: "Cobrança não encontrada" }),
         { status: 404, headers: corsHeaders }
+      );
+    }
+
+    if (cobranca.status === "pago") {
+      return new Response(
+        JSON.stringify({ error: "Esta cobrança já foi paga" }),
+        { status: 400, headers: corsHeaders }
       );
     }
 
@@ -85,8 +119,7 @@ serve(async (req) => {
           email,
         },
         external_reference: cobranca.id,
-        notification_url:
-          "https://nlkknqofbtlgpclyffxx.supabase.co/functions/v1/payment-webhook",
+        notification_url: `${supabaseUrl}/functions/v1/payment-webhook`,
       }),
     });
 
@@ -95,10 +128,11 @@ serve(async (req) => {
     const payment = await response.json();
 
     if (!response.ok) {
+      console.error("Mercado Pago recusou a cobrança", payment);
       return new Response(
         JSON.stringify({
           error: "Mercado Pago recusou a cobrança",
-          details: payment,
+          details: payment?.message ?? null,
         }),
         { status: 400, headers: corsHeaders }
       );
@@ -126,11 +160,9 @@ serve(async (req) => {
       .eq("id", cobranca.id);
 
     if (updateError) {
+      console.error("Erro ao salvar QR Code no banco", updateError);
       return new Response(
-        JSON.stringify({
-          error: "Erro ao salvar QR Code no banco",
-          details: updateError,
-        }),
+        JSON.stringify({ error: "Erro ao salvar QR Code no banco" }),
         { status: 500, headers: corsHeaders }
       );
     }
@@ -146,6 +178,7 @@ serve(async (req) => {
       { status: 200, headers: corsHeaders }
     );
   } catch (error) {
+    console.error("Erro na função create-payment", error);
     return new Response(
       JSON.stringify({
         error:

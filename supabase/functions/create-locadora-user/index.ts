@@ -5,10 +5,43 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type",
+    "authorization, x-client-info, apikey, content-type, x-api-key",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Content-Type": "application/json",
 };
+
+const TRIAL_DAYS = 7;
+const TRIAL_PLAN = "teste";
+
+// Data de hoje (fuso de São Paulo) + N dias, no formato AAAA-MM-DD.
+function dateInSaoPauloPlusDays(days: number): string {
+  const today = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Sao_Paulo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+  const d = new Date(today + "T12:00:00Z");
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+// Senha aleatória sem caracteres que confundem (0/O, 1/l/I).
+function generatePassword(length = 10): string {
+  const alphabet =
+    "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
+  const bytes = new Uint8Array(length);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (b) => alphabet[b % alphabet.length]).join("");
+}
+
+// Comparação em tempo constante para a chave da API.
+function safeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
 
 serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
@@ -31,16 +64,87 @@ serve(async (req: Request) => {
     }
 
     const supabase = createClient(supabaseUrl, serviceRoleKey);
+
+    // Quem pode criar locadoras:
+    // 1. Um administrador logado (painel Admin → Locadoras): cria qualquer plano.
+    // 2. Uma integração com a chave secreta TRIAL_API_KEY (header x-api-key):
+    //    cria SOMENTE contas de teste de 7 dias. Mesmo que a chave vaze,
+    //    não é possível criar contas pagas ou com vencimento longo.
+    // Sem uma dessas duas, a chamada é recusada.
+    const apiKeyHeader = (req.headers.get("x-api-key") ?? "").trim();
+    const trialApiKey = (Deno.env.get("TRIAL_API_KEY") ?? "").trim();
+    let viaTrialApiKey = false;
+
+    if (apiKeyHeader) {
+      if (!trialApiKey || !safeEqual(apiKeyHeader, trialApiKey)) {
+        return new Response(
+          JSON.stringify({ error: "Não autorizado" }),
+          { status: 401, headers: corsHeaders }
+        );
+      }
+      viaTrialApiKey = true;
+    } else {
+      const authHeader = req.headers.get("Authorization") ?? "";
+      const token = authHeader.replace(/^Bearer\s+/i, "").trim();
+
+      if (!token) {
+        return new Response(
+          JSON.stringify({ error: "Não autorizado" }),
+          { status: 401, headers: corsHeaders }
+        );
+      }
+
+      const { data: callerData, error: callerError } =
+        await supabase.auth.getUser(token);
+
+      if (callerError || !callerData?.user?.id) {
+        return new Response(
+          JSON.stringify({ error: "Não autorizado" }),
+          { status: 401, headers: corsHeaders }
+        );
+      }
+
+      const { data: adminRole, error: adminRoleError } = await supabase
+        .from("user_roles")
+        .select("id")
+        .eq("user_id", callerData.user.id)
+        .eq("role", "admin")
+        .maybeSingle();
+
+      if (adminRoleError || !adminRole) {
+        return new Response(
+          JSON.stringify({ error: "Apenas administradores podem criar locadoras" }),
+          { status: 403, headers: corsHeaders }
+        );
+      }
+    }
+
     const body = await req.json();
 
     const nome = String(body.nome ?? "").trim();
     const email = String(body.email ?? "").trim().toLowerCase();
-    const password = String(body.password ?? "").trim();
     const telefone = body.telefone ? String(body.telefone).trim() : null;
-    const plano = body.plano ? String(body.plano).trim() : null;
-    const data_vencimento = body.data_vencimento
-      ? String(body.data_vencimento).trim()
-      : null;
+
+    // Conta de teste: pedida pelo admin (trial: true) ou obrigatória via chave da API.
+    const isTrial = viaTrialApiKey || body.trial === true;
+
+    let password = String(body.password ?? "").trim();
+    let senhaGerada: string | null = null;
+    if (isTrial && !password) {
+      senhaGerada = generatePassword();
+      password = senhaGerada;
+    }
+
+    const plano = isTrial
+      ? TRIAL_PLAN
+      : body.plano
+        ? String(body.plano).trim()
+        : null;
+    const data_vencimento = isTrial
+      ? dateInSaoPauloPlusDays(TRIAL_DAYS)
+      : body.data_vencimento
+        ? String(body.data_vencimento).trim()
+        : null;
 
     if (!nome || !email || !password) {
       return new Response(
@@ -227,7 +331,14 @@ serve(async (req: Request) => {
         user_id: createdUserId,
         locadora_id: createdLocadoraId,
         perfil_id: createdPerfilId,
-        message: "Locadora cadastrada com sucesso",
+        teste: isTrial,
+        plano,
+        data_vencimento,
+        // Só é devolvida quando a senha foi gerada aqui (conta de teste sem senha informada).
+        senha_gerada: senhaGerada,
+        message: isTrial
+          ? `Conta de teste criada (${TRIAL_DAYS} dias)`
+          : "Locadora cadastrada com sucesso",
       }),
       { status: 200, headers: corsHeaders }
     );

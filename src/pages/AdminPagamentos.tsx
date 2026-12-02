@@ -43,6 +43,9 @@ interface CobrancaLocadora {
   created_at?: string | null;
 }
 
+// Valor padrão da mensalidade (pode ser alterado na hora de gerar a cobrança).
+const VALOR_MENSALIDADE = "49.90";
+
 export default function AdminPagamentosPage() {
   const navigate = useNavigate();
 
@@ -56,7 +59,7 @@ export default function AdminPagamentosPage() {
   const [locadoraSelecionada, setLocadoraSelecionada] =
     useState<LocadoraPagamento | null>(null);
 
-  const [valor, setValor] = useState("99.90");
+  const [valor, setValor] = useState(VALOR_MENSALIDADE);
   const [descricao, setDescricao] = useState("Mensalidade MGM Sistemas");
   const [dataVencimento, setDataVencimento] = useState("");
   const [creatingPayment, setCreatingPayment] = useState(false);
@@ -138,7 +141,7 @@ export default function AdminPagamentosPage() {
 
   function abrirModalCobranca(locadora: LocadoraPagamento) {
     setLocadoraSelecionada(locadora);
-    setValor("99.90");
+    setValor(VALOR_MENSALIDADE);
     setDescricao(`Mensalidade MGM Sistemas - ${locadora.nome}`);
 
     const vencimento = new Date();
@@ -153,7 +156,7 @@ export default function AdminPagamentosPage() {
 
     setOpenModal(false);
     setLocadoraSelecionada(null);
-    setValor("99.90");
+    setValor(VALOR_MENSALIDADE);
     setDescricao("Mensalidade MGM Sistemas");
     setDataVencimento("");
   }
@@ -254,7 +257,7 @@ export default function AdminPagamentosPage() {
 
       setOpenModal(false);
       setLocadoraSelecionada(null);
-      setValor("99.90");
+      setValor(VALOR_MENSALIDADE);
       setDescricao("Mensalidade MGM Sistemas");
       setDataVencimento("");
 
