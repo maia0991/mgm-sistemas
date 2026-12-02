@@ -314,3 +314,77 @@ export function getStatusVencimentoLocacao(
     className: "bg-success/20 text-success",
   };
 }
+// ---------------------------------------------------------------------------
+// Datas no formato AAAA-MM-DD (meio-dia, para não sofrer com fuso horário).
+
+export function somarDiasISO(data: string, dias: number): string {
+  const d = new Date(data + "T12:00:00");
+  d.setDate(d.getDate() + dias);
+  return format(d, "yyyy-MM-dd");
+}
+
+export function somarMesesISO(data: string, meses: number): string {
+  const d = new Date(data + "T12:00:00");
+  d.setMonth(d.getMonth() + meses);
+  return format(d, "yyyy-MM-dd");
+}
+
+/** Quantos meses completos cabem entre início e fim (pelo calendário). */
+export function contarMesesCompletos(inicio: string, fim: string): number {
+  let meses = 0;
+  while (somarMesesISO(inicio, meses + 1) <= fim) meses++;
+  return meses;
+}
+
+/**
+ * Valor de um item mensal ou semanal entre duas datas, pelo calendário:
+ * conta os períodos completos (mínimo 1) e cobra, como diária, só os dias
+ * DEPOIS do fim do último período (o dia do vencimento já está pago).
+ */
+export function calcularValorPeriodoCalendario(params: {
+  tipo: "mensal" | "semanal";
+  quantidade: number;
+  valorPeriodo: number;
+  valorDiariaExtra: number;
+  inicio: string;
+  fim: string;
+  feriados: DiaNaoCobrado[];
+  cobrarDomingo: boolean;
+}): { periodos: number; diasExtras: number; total: number } {
+  const { tipo, quantidade, valorPeriodo, valorDiariaExtra, inicio, fim } = params;
+
+  let periodos: number;
+  let fimPeriodos: string;
+
+  if (tipo === "mensal") {
+    periodos = Math.max(1, contarMesesCompletos(inicio, fim));
+    fimPeriodos = somarMesesISO(inicio, periodos);
+  } else {
+    const diasCorridos =
+      Math.round(
+        (new Date(fim + "T12:00:00").getTime() -
+          new Date(inicio + "T12:00:00").getTime()) /
+          86400000
+      ) + 1;
+    periodos = Math.max(1, Math.floor(diasCorridos / 7));
+    fimPeriodos = somarDiasISO(inicio, periodos * 7 - 1);
+  }
+
+  const diasExtras =
+    fim > fimPeriodos
+      ? calcularDiasCobrados(
+          new Date(somarDiasISO(fimPeriodos, 1) + "T12:00:00"),
+          new Date(fim + "T12:00:00"),
+          params.feriados,
+          params.cobrarDomingo
+        )
+      : 0;
+
+  return {
+    periodos,
+    diasExtras,
+    total:
+      quantidade * valorPeriodo * periodos +
+      quantidade * valorDiariaExtra * diasExtras,
+  };
+}

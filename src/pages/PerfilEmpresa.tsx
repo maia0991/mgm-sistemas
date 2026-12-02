@@ -5,6 +5,13 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
+import {
+  TIPOS_CHAVE_PIX,
+  TipoChavePix,
+  formatarChavePix,
+  validarChavePix,
+  adivinharTipoChavePix,
+} from "@/lib/chavePix";
 
 function onlyNumbers(value: string) {
   return value.replace(/\D/g, "");
@@ -43,6 +50,7 @@ export default function PerfilEmpresaPage() {
     email: "",
     endereco: "",
     chave_pix: "",
+    chave_pix_tipo: "cnpj" as TipoChavePix,
   });
 
   const [logoEmpresa, setLogoEmpresa] = useState<string | null>(null);
@@ -110,6 +118,7 @@ export default function PerfilEmpresaPage() {
           endereco?: string | null;
           logo_url?: string | null;
           chave_pix?: string | null;
+          chave_pix_tipo?: string | null;
         };
 
         setForm({
@@ -120,6 +129,8 @@ export default function PerfilEmpresaPage() {
           email: perfil.email || "",
           endereco: perfil.endereco || "",
           chave_pix: perfil.chave_pix || "",
+          chave_pix_tipo: (perfil.chave_pix_tipo as TipoChavePix) ||
+            (perfil.chave_pix ? adivinharTipoChavePix(perfil.chave_pix) : "cnpj"),
         });
 
         setLogoEmpresa(perfil.logo_url || null);
@@ -167,6 +178,12 @@ export default function PerfilEmpresaPage() {
   }
 
   async function handleSave() {
+    const erroPix = validarChavePix(form.chave_pix_tipo, form.chave_pix);
+    if (erroPix) {
+      toast.error(`Chave Pix: ${erroPix}`);
+      return;
+    }
+
     try {
       setSaving(true);
 
@@ -184,6 +201,7 @@ export default function PerfilEmpresaPage() {
         email: form.email,
         endereco: form.endereco,
         chave_pix: form.chave_pix.trim() || null,
+        chave_pix_tipo: form.chave_pix.trim() ? form.chave_pix_tipo : null,
         logo_url: logoEmpresa,
         locadora_id: locadoraId,
       };
@@ -317,11 +335,46 @@ export default function PerfilEmpresaPage() {
 
           <div>
             <Label>Chave Pix</Label>
-            <Input
-              placeholder="CNPJ, e-mail, telefone ou chave aleatória"
-              value={form.chave_pix}
-              onChange={(e) => setForm({ ...form, chave_pix: e.target.value })}
-            />
+            <div className="mt-1 grid gap-2 sm:grid-cols-[180px_1fr]">
+              <select
+                value={form.chave_pix_tipo}
+                onChange={(e) => {
+                  const tipo = e.target.value as TipoChavePix;
+                  setForm({
+                    ...form,
+                    chave_pix_tipo: tipo,
+                    chave_pix: formatarChavePix(tipo, form.chave_pix),
+                  });
+                }}
+                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                aria-label="Tipo da chave Pix"
+              >
+                {TIPOS_CHAVE_PIX.map((t) => (
+                  <option key={t.valor} value={t.valor}>
+                    {t.nome}
+                  </option>
+                ))}
+              </select>
+              <Input
+                placeholder={
+                  TIPOS_CHAVE_PIX.find((t) => t.valor === form.chave_pix_tipo)?.exemplo
+                }
+                inputMode={
+                  ["cpf", "cnpj", "telefone"].includes(form.chave_pix_tipo)
+                    ? "numeric"
+                    : form.chave_pix_tipo === "email"
+                    ? "email"
+                    : "text"
+                }
+                value={form.chave_pix}
+                onChange={(e) =>
+                  setForm({
+                    ...form,
+                    chave_pix: formatarChavePix(form.chave_pix_tipo, e.target.value),
+                  })
+                }
+              />
+            </div>
             <p className="mt-1 text-xs text-muted-foreground">
               Vai junto nas mensagens de cobrança pelo WhatsApp, para o cliente
               pagar na hora.

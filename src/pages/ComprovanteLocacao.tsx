@@ -8,6 +8,7 @@ import {
   formatCurrency,
   formatDate,
   calcularDiasCobrados,
+  somarDiasISO,
 } from "@/lib/calculos";
 import { DiaNaoCobrado } from "@/types";
 import { toast } from "sonner";
@@ -206,7 +207,8 @@ export default function ComprovanteLocacaoPage() {
         const diasExtras =
           passouDoVencimento && vencimento
             ? calcularDiasCobrados(
-                new Date(vencimento + "T12:00:00"),
+                // o dia do vencimento já está pago na mensalidade
+                new Date(somarDiasISO(vencimento, 1) + "T12:00:00"),
                 new Date(dataDevolucaoVisual + "T12:00:00"),
                 diasNaoCobrados,
                 locacao.cobrar_domingo
@@ -631,7 +633,7 @@ export default function ComprovanteLocacaoPage() {
         </table>
 
         <div className="mt-10 border-t border-black pt-4 text-center text-[10px] font-bold uppercase text-gray-500">
-          Imperatriz/MA, {new Date().toLocaleDateString("pt-BR")}
+          {new Date().toLocaleDateString("pt-BR")}
         </div>
       </div>
 

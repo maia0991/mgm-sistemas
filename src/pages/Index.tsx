@@ -253,7 +253,7 @@ export default function Dashboard() {
     const chavePix = empresa?.chave_pix?.trim();
     const blocoPagamento =
       saldo > 0.009
-        ? `\n\n💰 Valor em aberto do contrato: *${formatCurrency(saldo)}*` +
+        ? `\n\nValor em aberto do contrato: *${formatCurrency(saldo)}*` +
           (chavePix ? `\nPix para pagamento: *${chavePix}*` : "")
         : "";
 

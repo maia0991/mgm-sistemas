@@ -606,7 +606,7 @@ export default function ContratoPage() {
         </div>
 
         <div className="mt-12 text-center text-[9px] font-bold uppercase text-gray-400">
-          Imperatriz/MA, {new Date().toLocaleDateString("pt-BR")}
+          {new Date().toLocaleDateString("pt-BR")}
         </div>
       </div>
     </div>

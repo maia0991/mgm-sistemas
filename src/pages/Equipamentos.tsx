@@ -19,6 +19,7 @@ interface EquipamentoRow {
   valor_diaria: number | string;
   valor_mensal?: number | string | null;
   quantidade_disponivel: number;
+  quantidade_total?: number | null;
   cobranha_24h?: boolean;
   ativo: boolean;
   created_at?: string;
@@ -137,6 +138,17 @@ export default function EquipamentosPage() {
 
     const quantidadeDisponivel = Number(form.quantidade_disponivel);
 
+    // Estoque total = disponível + o que está alugado no momento.
+    // (Antes o total ficava 0; só o disponível era gravado.)
+    const alugadas = editing
+      ? Math.max(
+          0,
+          Number(editing.quantidade_total || 0) -
+            Number(editing.quantidade_disponivel || 0)
+        )
+      : 0;
+    const quantidadeTotal = quantidadeDisponivel + alugadas;
+
     try {
       setSaving(true);
 
@@ -146,6 +158,7 @@ export default function EquipamentosPage() {
         valor_diaria: valorDiaria,
         valor_mensal: valorMensal,
         quantidade_disponivel: quantidadeDisponivel,
+        quantidade_total: quantidadeTotal,
         cobranha_24h: form.cobranha_24h,
       };
 

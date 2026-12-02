@@ -6,6 +6,7 @@ import {
   situacaoLabel,
   situacaoColor,
   calcularDiasCobrados,
+  somarDiasISO,
 } from "@/lib/calculos";
 import Layout from "@/components/Layout";
 import { Button } from "@/components/ui/button";
@@ -111,7 +112,7 @@ function calcularValorLocacaoPorItens(
       if (tipo !== "mensal") return soma;
 
       const diasExtras = calcularDiasCobrados(
-        new Date(dataVencimento + "T12:00:00"),
+        new Date(somarDiasISO(dataVencimento, 1) + "T12:00:00"),
         new Date(dataFinal + "T12:00:00"),
         feriados as never,
         !!locacao.cobrar_domingo
@@ -126,7 +127,7 @@ function calcularValorLocacaoPorItens(
     }, 0);
 
     const diasExtras = calcularDiasCobrados(
-      new Date(dataVencimento + "T12:00:00"),
+      new Date(somarDiasISO(dataVencimento, 1) + "T12:00:00"),
       new Date(dataFinal + "T12:00:00"),
       feriados as never,
       !!locacao.cobrar_domingo
@@ -301,28 +302,6 @@ export default function DevolucaoPage() {
     descontoBaixa,
   ]);
 
-  async function getUserLocadoraId() {
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-
-    const { data: perfil, error } = await supabase
-      .from("perfis")
-      .select("locadora_id")
-      .eq("user_id", user?.id)
-      .maybeSingle();
-
-    if (error) {
-      console.error("Erro ao buscar perfil:", error);
-      return null;
-    }
-
-    return {
-      user,
-      locadora_id: perfil?.locadora_id || null,
-    };
-  }
-
   async function handleBaixa() {
     if (!selectedLocacao || !dataDevolucao || !baixaPreview) {
       toast.error("Preencha a data de devolução");
@@ -348,84 +327,45 @@ export default function DevolucaoPage() {
         ? Number(selectedLocacao.valor_total_pago || 0)
         : baixaPreview.valorCalculado;
 
-      const { error: updateLocacaoError } = await supabase
-        .from("locacoes")
-        .update({
-          data_devolucao_real: dataDevolucao,
-          valor_avaria: valorAvaria,
-          valor_total_final: baixaPreview.valorCalculado,
-          valor_total_pago: valorPagoFinal,
-          situacao: "finalizado",
-        })
-        .eq("id", selectedLocacao.id);
+      // Tudo numa operação só no banco: finaliza a locação, lança a conta a
+      // receber (se o cliente ficou devendo) e devolve as peças ao estoque.
+      // Se algo falhar, nada é gravado — e não depende da tela ficar aberta.
+      const contaReceber =
+        clienteFicouDevendo && baixaPreview.saldo > 0
+          ? {
+              descricao: `Débito da locação #${selectedLocacao.numero_contrato}`,
+              cliente_nome: selectedLocacao.clientes?.nome_completo || null,
+              categoria: "Locação",
+              valor: baixaPreview.saldo,
+              data_vencimento: dataVencimentoDebito,
+              observacao:
+                observacaoDebito.trim() ||
+                `Saldo em aberto da locação #${selectedLocacao.numero_contrato}`,
+            }
+          : null;
 
-      if (updateLocacaoError) {
-        console.error("Erro ao finalizar locação:", updateLocacaoError);
-        toast.error("Erro ao registrar devolução");
+      // registrar_devolucao ainda não está nos tipos gerados do Supabase.
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const { error: devolucaoError } = await (supabase.rpc as any)(
+        "registrar_devolucao",
+        {
+          p_locacao_id: selectedLocacao.id,
+          p_data_devolucao: dataDevolucao,
+          p_valor_avaria: valorAvaria,
+          p_valor_total_final: baixaPreview.valorCalculado,
+          p_valor_total_pago: valorPagoFinal,
+          p_conta_receber: contaReceber,
+        }
+      );
+
+      if (devolucaoError) {
+        console.error("Erro ao registrar devolução:", devolucaoError);
+        toast.error(
+          devolucaoError.message?.includes("já finalizada")
+            ? "Esta locação já foi finalizada."
+            : "Erro ao registrar devolução"
+        );
         return;
-      }
-
-      if (clienteFicouDevendo && baixaPreview.saldo > 0) {
-        const authData = await getUserLocadoraId();
-
-        const locadoraId =
-          selectedLocacao.locadora_id || authData?.locadora_id || null;
-
-        if (!locadoraId) {
-          toast.error("Locadora não identificada para lançar conta a receber.");
-          return;
-        }
-
-        const { error: contaReceberError } = await (supabase as any)
-          .from("contas_receber")
-          .insert({
-            locadora_id: locadoraId,
-            usuario_id: authData?.user?.id || null,
-            descricao: `Débito da locação #${selectedLocacao.numero_contrato}`,
-            cliente_nome: selectedLocacao.clientes?.nome_completo || null,
-            categoria: "Locação",
-            valor: baixaPreview.saldo,
-            data_vencimento: dataVencimentoDebito,
-            status: "pendente",
-            forma_pagamento: null,
-            observacao:
-              observacaoDebito.trim() ||
-              `Saldo em aberto da locação #${selectedLocacao.numero_contrato}`,
-          });
-
-        if (contaReceberError) {
-          console.error("Erro ao criar conta a receber:", contaReceberError);
-          toast.error("Devolução feita, mas erro ao criar conta a receber.");
-          return;
-        }
-      }
-
-      for (const item of selectedLocacao.itens_locacao || []) {
-        const { data: eq, error: eqError } = await supabase
-          .from("equipamentos")
-          .select("quantidade_disponivel")
-          .eq("id", item.equipamento_id)
-          .maybeSingle();
-
-        if (eqError) {
-          console.error("Erro ao consultar equipamento:", eqError);
-          continue;
-        }
-
-        if (eq) {
-          const { error: estoqueError } = await supabase
-            .from("equipamentos")
-            .update({
-              quantidade_disponivel:
-                Number(eq.quantidade_disponivel) +
-                Number(item.quantidade_locada),
-            })
-            .eq("id", item.equipamento_id);
-
-          if (estoqueError) {
-            console.error("Erro ao devolver item ao estoque:", estoqueError);
-          }
-        }
       }
 
       toast.success(

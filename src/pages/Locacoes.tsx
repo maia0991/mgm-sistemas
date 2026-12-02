@@ -7,7 +7,7 @@ import {
   situacaoLabel,
   situacaoColor,
   calcularDiasCobrados,
-  calcularPeriodosCobrados,
+  calcularValorPeriodoCalendario,
 } from "@/lib/calculos";
 import Layout from "@/components/Layout";
 import { Button } from "@/components/ui/button";
@@ -67,28 +67,39 @@ function normalizarTipo(tipo?: string | null): TipoCobranca {
   return "diaria";
 }
 
-function calcularSubtotalItem(item: ItemLocacao, dias: number) {
+function calcularSubtotalItem(
+  item: ItemLocacao,
+  inicio: string,
+  fim: string,
+  feriados: DiaNaoCobrado[],
+  cobrarDomingo: boolean
+) {
   const tipo = normalizarTipo(item.tipo_cobranca);
-
   const quantidade = Number(item.quantidade_locada || 0);
-
   const valorPeriodo = Number(item.valor_diaria_fechado || 0);
 
-  const valorDiariaExtra =
-    tipo === "diaria"
-      ? valorPeriodo
-      : Number(item.equipamentos?.valor_diaria || 0);
-
   if (tipo === "diaria") {
+    const dias = calcularDiasCobrados(
+      new Date(inicio + "T12:00:00"),
+      new Date(fim + "T12:00:00"),
+      feriados,
+      cobrarDomingo
+    );
     return quantidade * valorPeriodo * dias;
   }
 
-  const calculo = calcularPeriodosCobrados(dias, tipo);
-
-  return (
-    quantidade * valorPeriodo * Number(calculo.periodos || 0) +
-    quantidade * valorDiariaExtra * Number(calculo.diasExtras || 0)
-  );
+  // Mensal/semanal: períodos pelo calendário + diárias só depois do último
+  // período (antes contava os meses pelos dias sem domingo e cobrava a mais).
+  return calcularValorPeriodoCalendario({
+    tipo,
+    quantidade,
+    valorPeriodo,
+    valorDiariaExtra: Number(item.equipamentos?.valor_diaria || 0),
+    inicio,
+    fim,
+    feriados,
+    cobrarDomingo,
+  }).total;
 }
 
 export default function LocacoesPage() {
@@ -192,14 +203,16 @@ export default function LocacoesPage() {
           const inicio =
             item.data_inicio_cobranca || locacao.data_inicio || "";
 
-          const dias = calcularDiasCobrados(
-            new Date(inicio + "T12:00:00"),
-            new Date(novaData + "T12:00:00"),
-            diasNaoCobrados,
-            !!locacao.cobrar_domingo
+          return (
+            acc +
+            calcularSubtotalItem(
+              item,
+              inicio,
+              novaData,
+              diasNaoCobrados,
+              !!locacao.cobrar_domingo
+            )
           );
-
-          return acc + calcularSubtotalItem(item, dias);
         },
         0
       );
