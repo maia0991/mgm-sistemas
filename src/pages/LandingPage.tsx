@@ -353,12 +353,14 @@ export default function LandingPage() {
 
             <PlanoEmBreve
               nome="Master"
+              preco="R$ 89,90"
               itens={RECURSOS_BASICO}
               extras={RECURSOS_MASTER}
               ausentes={RECURSOS_PRO}
             />
             <PlanoEmBreve
               nome="Pró"
+              preco="R$ 129,90"
               itens={RECURSOS_BASICO}
               extras={[...RECURSOS_MASTER, ...RECURSOS_PRO]}
             />
@@ -609,11 +611,13 @@ function ListaRecursos({
 
 function PlanoEmBreve({
   nome,
+  preco,
   itens,
   extras,
   ausentes = [],
 }: {
   nome: string;
+  preco: string;
   itens: string[];
   extras: string[];
   ausentes?: string[];
@@ -624,7 +628,10 @@ function PlanoEmBreve({
         Em breve
       </span>
       <h3 className="text-xl font-black text-foreground">{nome}</h3>
-      <p className="mt-2 text-muted-foreground">Preço a ser divulgado</p>
+      <p className="mt-2">
+        <span className="text-4xl font-black text-foreground">{preco}</span>
+        <span className="text-muted-foreground">/mês</span>
+      </p>
       <ListaRecursos itens={itens} extras={extras} ausentes={ausentes} />
     </div>
   );
