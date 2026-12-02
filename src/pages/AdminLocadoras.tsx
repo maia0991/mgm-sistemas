@@ -30,6 +30,7 @@ interface Locadora {
   data_vencimento?: string | null;
   email?: string | null;
   telefone?: string | null;
+  cobranca_automatica?: boolean | null;
 }
 
 const PLANO_TESTE = "teste";
@@ -165,7 +166,7 @@ export default function AdminLocadorasPage() {
       const { data, error } = await supabase
         .from("locadoras")
         .select(
-          "id, nome, ativo, bloqueio_parcial, plano, data_vencimento, email, telefone"
+          "id, nome, ativo, bloqueio_parcial, plano, data_vencimento, email, telefone, cobranca_automatica"
         )
         .order("nome");
 
@@ -395,6 +396,7 @@ export default function AdminLocadorasPage() {
       `Tornar a conta "${loc.nome}" permanente?\n\n` +
         `• Plano: ${PLANO_PERMANENTE} (R$ 49,90/mês)\n` +
         `• Próximo vencimento: ${novoVencimento.split("-").reverse().join("/")}\n` +
+        `• Cobrança Pix automática ligada (gerada 5 dias antes do vencimento)\n` +
         `• Login e todos os dados cadastrados no teste continuam iguais.`
     );
 
@@ -408,6 +410,7 @@ export default function AdminLocadorasPage() {
           data_vencimento: novoVencimento,
           ativo: true,
           bloqueio_parcial: false,
+          cobranca_automatica: true,
         })
         .eq("id", loc.id);
 
@@ -472,6 +475,40 @@ export default function AdminLocadorasPage() {
       console.error(error);
       toast.error("Erro inesperado");
     }
+  }
+
+  // Liga/desliga a geração automática da cobrança Pix da mensalidade
+  // (feita todo dia pela função gerar-cobrancas-automaticas).
+  async function toggleCobrancaAutomatica(loc: Locadora) {
+    const ligar = !loc.cobranca_automatica;
+    if (
+      ligar &&
+      !window.confirm(
+        `Ligar a cobrança automática de "${loc.nome}"?\n\n` +
+          `O sistema vai gerar sozinho o Pix da mensalidade 5 dias antes de cada vencimento` +
+          (loc.data_vencimento
+            ? ` (próximo: ${loc.data_vencimento.split("-").reverse().join("/")}).`
+            : ".")
+      )
+    ) {
+      return;
+    }
+
+    const { error } = await supabase
+      .from("locadoras")
+      .update({ cobranca_automatica: ligar })
+      .eq("id", loc.id);
+
+    if (error) {
+      console.error("Erro ao alterar cobrança automática:", error);
+      toast.error("Erro ao alterar cobrança automática");
+      return;
+    }
+
+    toast.success(
+      ligar ? "Cobrança automática ligada!" : "Cobrança automática desligada!"
+    );
+    await fetchLocadoras();
   }
 
   async function toggleBloqueioParcial(loc: Locadora) {
@@ -776,6 +813,19 @@ export default function AdminLocadorasPage() {
                   <Button type="button" onClick={() => tornarPermanente(l)}>
                     <BadgeCheck className="mr-2 h-4 w-4" />
                     Tornar permanente
+                  </Button>
+                )}
+
+                {!isTeste(l) && (
+                  <Button
+                    type="button"
+                    variant={l.cobranca_automatica ? "default" : "outline"}
+                    onClick={() => toggleCobrancaAutomatica(l)}
+                    title="Gera o Pix da mensalidade sozinho, 5 dias antes do vencimento"
+                  >
+                    {l.cobranca_automatica
+                      ? "Cobrança automática: ligada"
+                      : "Cobrança automática: desligada"}
                   </Button>
                 )}
 
