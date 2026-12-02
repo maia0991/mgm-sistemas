@@ -1,3 +1,5 @@
+// Precisa ser o primeiro import (antes do cliente do Supabase).
+import "./lib/sessaoLembrar";
 import { createRoot } from "react-dom/client";
 import App from "./App.tsx";
 import "./index.css";

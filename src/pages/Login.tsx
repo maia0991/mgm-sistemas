@@ -18,7 +18,22 @@ export default function LoginPage({
 }: LoginPageProps) {
   const navigate = useNavigate();
 
-  const [email, setEmail] = useState("");
+  // "Lembrar de mim": guarda só o e-mail e mantém o login entre visitas.
+  // A senha nunca é guardada pelo sistema (o navegador pode oferecer salvar).
+  const [lembrar, setLembrar] = useState(() => {
+    try {
+      return localStorage.getItem("mgm_lembrar") !== "nao";
+    } catch {
+      return true;
+    }
+  });
+  const [email, setEmail] = useState(() => {
+    try {
+      return localStorage.getItem("mgm_email_lembrado") ?? "";
+    } catch {
+      return "";
+    }
+  });
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -82,6 +97,20 @@ export default function LoginPage({
         console.error(error);
         toast.error("Email ou senha incorretos");
         return;
+      }
+
+      try {
+        if (lembrar) {
+          localStorage.setItem("mgm_lembrar", "sim");
+          localStorage.setItem("mgm_email_lembrado", email.trim());
+        } else {
+          // Sem "lembrar": o login vale só até fechar o navegador.
+          localStorage.setItem("mgm_lembrar", "nao");
+          localStorage.removeItem("mgm_email_lembrado");
+        }
+        sessionStorage.setItem("mgm_sessao_ativa", "1");
+      } catch {
+        // navegador sem armazenamento: segue o login normalmente
       }
 
       const {
@@ -332,6 +361,17 @@ export default function LoginPage({
               </button>
             </div>
           </div>
+
+          {/* LEMBRAR DE MIM */}
+          <label className="flex cursor-pointer select-none items-center gap-2 text-sm text-slate-300">
+            <input
+              type="checkbox"
+              checked={lembrar}
+              onChange={(e) => setLembrar(e.target.checked)}
+              className="h-4 w-4 rounded border-slate-700 bg-[#080D1A] accent-blue-600"
+            />
+            Lembrar de mim
+          </label>
 
           {/* BOTÃO PRINCIPAL DE LOGIN */}
           <Button
