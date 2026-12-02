@@ -67,7 +67,8 @@ serve(async (req: Request) => {
 
     // Quem pode criar locadoras:
     // 1. Um administrador logado (painel Admin → Locadoras): cria qualquer plano.
-    // 2. Uma integração com a chave secreta TRIAL_API_KEY (header x-api-key):
+    // 2. Uma integração com a chave de teste (header x-api-key; segredo
+    //    TRIAL_API_KEY ou a chave "trial_api_key" do Vault):
     //    cria SOMENTE contas de teste de 7 dias. Mesmo que a chave vaze,
     //    não é possível criar contas pagas ou com vencimento longo.
     // Sem uma dessas duas, a chamada é recusada.
@@ -76,7 +77,15 @@ serve(async (req: Request) => {
     let viaTrialApiKey = false;
 
     if (apiKeyHeader) {
-      if (!trialApiKey || !safeEqual(apiKeyHeader, trialApiKey)) {
+      // Vale a chave do segredo TRIAL_API_KEY ou a guardada no Vault (trial_api_key).
+      let chaveValida = !!trialApiKey && safeEqual(apiKeyHeader, trialApiKey);
+      if (!chaveValida) {
+        const { data: valida } = await supabase.rpc("trial_api_key_valida", {
+          p_token: apiKeyHeader,
+        });
+        chaveValida = valida === true;
+      }
+      if (!chaveValida) {
         return new Response(
           JSON.stringify({ error: "Não autorizado" }),
           { status: 401, headers: corsHeaders }
