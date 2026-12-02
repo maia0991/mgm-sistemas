@@ -21,6 +21,7 @@ import {
   ChevronDown,
   Phone,
   Clock,
+  XCircle,
 } from "lucide-react";
 
 // Logo salva no próprio site (não depende de hospedagem externa).
@@ -336,7 +337,10 @@ export default function LandingPage() {
                 <span className="text-4xl font-black text-foreground">R$ 49,90</span>
                 <span className="text-muted-foreground">/mês</span>
               </p>
-              <ListaRecursos itens={RECURSOS_BASICO} />
+              <ListaRecursos
+                itens={RECURSOS_BASICO}
+                ausentes={[...RECURSOS_MASTER, ...RECURSOS_PRO]}
+              />
               <a
                 href={LINK_TESTE}
                 target="_blank"
@@ -351,6 +355,7 @@ export default function LandingPage() {
               nome="Master"
               itens={RECURSOS_BASICO}
               extras={RECURSOS_MASTER}
+              ausentes={RECURSOS_PRO}
             />
             <PlanoEmBreve
               nome="Pró"
@@ -569,7 +574,15 @@ function ItemSuporte({ icon: Icon, texto }: { icon: Icone; texto: string }) {
   );
 }
 
-function ListaRecursos({ itens, extras = [] }: { itens: string[]; extras?: string[] }) {
+function ListaRecursos({
+  itens,
+  extras = [],
+  ausentes = [],
+}: {
+  itens: string[];
+  extras?: string[];
+  ausentes?: string[];
+}) {
   return (
     <ul className="mt-6 flex-1 space-y-2.5 text-sm text-muted-foreground">
       {itens.map((t) => (
@@ -584,6 +597,12 @@ function ListaRecursos({ itens, extras = [] }: { itens: string[]; extras?: strin
           {t}
         </li>
       ))}
+      {ausentes.map((t) => (
+        <li key={t} className="flex gap-2 text-muted-foreground/60 line-through">
+          <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground/50" />
+          {t}
+        </li>
+      ))}
     </ul>
   );
 }
@@ -592,10 +611,12 @@ function PlanoEmBreve({
   nome,
   itens,
   extras,
+  ausentes = [],
 }: {
   nome: string;
   itens: string[];
   extras: string[];
+  ausentes?: string[];
 }) {
   return (
     <div className="flex flex-col rounded-3xl border border-border bg-card p-7">
@@ -604,7 +625,7 @@ function PlanoEmBreve({
       </span>
       <h3 className="text-xl font-black text-foreground">{nome}</h3>
       <p className="mt-2 text-muted-foreground">Preço a ser divulgado</p>
-      <ListaRecursos itens={itens} extras={extras} />
+      <ListaRecursos itens={itens} extras={extras} ausentes={ausentes} />
     </div>
   );
 }
