@@ -36,6 +36,22 @@ function linkWhatsApp(texto: string) {
 const LINK_TESTE = linkWhatsApp(
   "Olá! Quero testar o MGM Sistemas grátis por 7 dias na minha locadora."
 );
+// Recursos de cada plano (os planos são um em cima do outro).
+const RECURSOS_BASICO = [
+  "Aluguéis, devoluções e renovações",
+  "Contrato e comprovante prontos",
+  "Cobrança com um clique no WhatsApp",
+  "Estoque, clientes e fotos na entrega",
+  "Domingos e feriados no cálculo",
+  "Financeiro e relatórios",
+  "Treinamento e suporte incluídos",
+];
+const RECURSOS_MASTER = ["Emissão de notas fiscais"];
+const RECURSOS_PRO = [
+  "Cobrança automática dos seus clientes",
+  "Automações do dia a dia",
+];
+
 const LINK_DUVIDA = linkWhatsApp(
   "Olá! Tenho uma dúvida sobre o MGM Sistemas para locadoras."
 );
@@ -320,21 +336,7 @@ export default function LandingPage() {
                 <span className="text-4xl font-black text-foreground">R$ 49,90</span>
                 <span className="text-muted-foreground">/mês</span>
               </p>
-              <ul className="mt-6 flex-1 space-y-2.5 text-sm text-muted-foreground">
-                {[
-                  "Aluguéis, devoluções e renovações",
-                  "Contrato e comprovante prontos",
-                  "Cobrança com um clique no WhatsApp",
-                  "Estoque, clientes e fotos na entrega",
-                  "Financeiro e relatórios",
-                  "Treinamento e suporte incluídos",
-                ].map((t) => (
-                  <li key={t} className="flex gap-2">
-                    <CheckCircle className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-                    {t}
-                  </li>
-                ))}
-              </ul>
+              <ListaRecursos itens={RECURSOS_BASICO} />
               <a
                 href={LINK_TESTE}
                 target="_blank"
@@ -347,11 +349,13 @@ export default function LandingPage() {
 
             <PlanoEmBreve
               nome="Master"
-              itens={["Tudo do Básico", "Emissão de notas fiscais"]}
+              itens={RECURSOS_BASICO}
+              extras={RECURSOS_MASTER}
             />
             <PlanoEmBreve
               nome="Pró"
-              itens={["Tudo do Master", "Automações, como a cobrança automática dos seus clientes"]}
+              itens={RECURSOS_BASICO}
+              extras={[...RECURSOS_MASTER, ...RECURSOS_PRO]}
             />
           </div>
         </div>
@@ -565,7 +569,34 @@ function ItemSuporte({ icon: Icon, texto }: { icon: Icone; texto: string }) {
   );
 }
 
-function PlanoEmBreve({ nome, itens }: { nome: string; itens: string[] }) {
+function ListaRecursos({ itens, extras = [] }: { itens: string[]; extras?: string[] }) {
+  return (
+    <ul className="mt-6 flex-1 space-y-2.5 text-sm text-muted-foreground">
+      {itens.map((t) => (
+        <li key={t} className="flex gap-2">
+          <CheckCircle className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+          {t}
+        </li>
+      ))}
+      {extras.map((t) => (
+        <li key={t} className="flex gap-2 font-semibold text-foreground">
+          <Zap className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
+          {t}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function PlanoEmBreve({
+  nome,
+  itens,
+  extras,
+}: {
+  nome: string;
+  itens: string[];
+  extras: string[];
+}) {
   return (
     <div className="flex flex-col rounded-3xl border border-border bg-card p-7">
       <span className="mb-3 w-fit rounded-full bg-muted px-3 py-1 text-xs font-bold text-muted-foreground">
@@ -573,14 +604,7 @@ function PlanoEmBreve({ nome, itens }: { nome: string; itens: string[] }) {
       </span>
       <h3 className="text-xl font-black text-foreground">{nome}</h3>
       <p className="mt-2 text-muted-foreground">Preço a ser divulgado</p>
-      <ul className="mt-6 flex-1 space-y-2.5 text-sm text-muted-foreground">
-        {itens.map((t) => (
-          <li key={t} className="flex gap-2">
-            <CheckCircle className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-            {t}
-          </li>
-        ))}
-      </ul>
+      <ListaRecursos itens={itens} extras={extras} />
     </div>
   );
 }
