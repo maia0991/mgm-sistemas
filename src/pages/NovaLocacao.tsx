@@ -382,28 +382,6 @@ export default function NovaLocacaoPage() {
 
   const saldo = valorTotal - valorEntrada;
 
-  async function gerarNumeroContratoUnico() {
-    for (let tentativa = 0; tentativa < 10; tentativa++) {
-      const numeroContrato = Math.floor(Math.random() * 900000) + 100000;
-
-      const { data: contratoExistente, error } = await supabase
-        .from("locacoes")
-        .select("id")
-        .eq("numero_contrato", numeroContrato)
-        .maybeSingle();
-
-      if (error) {
-        console.error("Erro ao validar número de contrato:", error);
-      }
-
-      if (!contratoExistente) {
-        return numeroContrato;
-      }
-    }
-
-    return null;
-  }
-
   async function salvarFotosEntrega(locacaoId: string) {
     if (fotosEntrega.length === 0) return;
 
@@ -475,14 +453,8 @@ export default function NovaLocacaoPage() {
       return;
     }
 
-    const numeroContrato = await gerarNumeroContratoUnico();
-
-    if (!numeroContrato) {
-      toast.error(
-        "Não foi possível gerar um número de contrato. Tente novamente."
-      );
-      return;
-    }
+    // O número do contrato é gerado pelo banco, em sequência por locadora
+    // (1001, 1002, ...). Ver migração numero_contrato_sequencial_por_locadora.
 
     try {
       setSaving(true);
@@ -491,7 +463,6 @@ export default function NovaLocacaoPage() {
         .from("locacoes")
         .insert({
           cliente_id: clienteId,
-          numero_contrato: numeroContrato,
           data_inicio: dataInicio,
           data_previsao_entrega: semPrevisaoDevolucao
             ? null
