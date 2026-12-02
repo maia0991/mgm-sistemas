@@ -6,8 +6,8 @@ import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
 import { Eye, EyeOff, Lock, Mail, Loader2 } from "lucide-react";
 
-const logoUrl =
-  "https://i.postimg.cc/pTkknv67/Gemini-Generated-Image-lpkm7ilpkm7ilpkm-(1).png";
+// Logo salva no próprio site (não depende de hospedagem externa).
+const logoUrl = "/logo-mgm.png";
 
 interface LoginPageProps {
   adminMode?: boolean;
