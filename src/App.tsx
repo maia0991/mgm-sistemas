@@ -174,7 +174,8 @@ const App = () => (
             <Route
               path="/minhas-faturas"
               element={
-                <ProtectedRoute allowedRoles={["locadora"]}>
+                // Liberada mesmo com bloqueio parcial: é aqui que a locadora paga.
+                <ProtectedRoute allowedRoles={["locadora"]} allowPartialBlock>
                   <MinhasFaturas />
                 </ProtectedRoute>
               }
