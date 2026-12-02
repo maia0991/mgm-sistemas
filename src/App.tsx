@@ -24,6 +24,7 @@ import Financeiro from "./pages/Financeiro.tsx";
 import MinhasFaturas from "./pages/MinhasFaturas.tsx";
 import Relatorios from "./pages/Relatorios.tsx";
 import Backup from "./pages/Backup.tsx";
+import NotasFiscais from "./pages/NotasFiscais.tsx";
 import Configuracoes from "./pages/Configuracoes.tsx";
 import AdminDashboard from "./pages/AdminDashboard.tsx";
 import AdminLocadoras from "./pages/AdminLocadoras.tsx";
@@ -195,6 +196,15 @@ const App = () => (
               element={
                 <ProtectedRoute allowedRoles={["locadora"]}>
                   <Relatorios />
+                </ProtectedRoute>
+              }
+            />
+
+            <Route
+              path="/notas-fiscais"
+              element={
+                <ProtectedRoute allowedRoles={["locadora"]}>
+                  <NotasFiscais />
                 </ProtectedRoute>
               }
             />

@@ -13,6 +13,7 @@ import {
   BarChart3,
   CalendarOff,
   HardDrive,
+  Receipt,
   ArrowDownToLine,
   LogOut,
   Building2,
@@ -51,6 +52,7 @@ const clienteMenus: MenuItem[] = [
       { to: "/alugueis", label: "Aluguéis", icon: FileText },
       { to: "/devolucao", label: "Devolução", icon: ArrowDownToLine },
       { to: "/financeiro", label: "Financeiro", icon: DollarSign },
+      { to: "/notas-fiscais", label: "Notas Fiscais", icon: Receipt },
     ],
   },
   {
