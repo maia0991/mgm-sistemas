@@ -226,7 +226,7 @@ export default function EquipamentosPage() {
       <div className="space-y-6 animate-fade-in">
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div>
-            <h1 className="text-3xl font-bold text-foreground">
+            <h1 className="text-2xl font-bold text-foreground md:text-3xl">
               Equipamentos
             </h1>
 
@@ -260,14 +260,15 @@ export default function EquipamentosPage() {
             {filtered.map((eq) => (
               <div
                 key={eq.id}
-                className="rounded-[30px] border border-border bg-card p-5"
+                className="rounded-[22px] border border-border bg-card p-4 md:rounded-[30px] md:p-5"
               >
-                <div className="flex items-start justify-between gap-4">
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-3">
-                      <p className="font-semibold text-foreground">
-                        {eq.nome}
-                      </p>
+                <div className="flex items-start justify-between gap-2 md:gap-4">
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <p className="font-semibold text-foreground">
+                      {eq.nome}
+                    </p>
+
+                    <div className="flex flex-wrap items-center gap-2">
 
                       <Badge
                         className={
@@ -298,17 +299,19 @@ export default function EquipamentosPage() {
                       {eq.descricao || "Sem descrição"}
                     </p>
 
-                    <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground pt-1">
+                    <div className="flex flex-wrap gap-x-4 gap-y-1 pt-1 text-xs text-muted-foreground md:text-sm">
                       <span><strong>Diária:</strong> R$ {formatMoney(eq.valor_diaria)}</span>
                       <span><strong>Mensal:</strong> R$ {formatMoney(eq.valor_mensal)}</span>
                       <span><strong>Estoque:</strong> {eq.quantidade_disponivel} un</span>
                     </div>
                   </div>
 
-                  <div className="flex gap-2">
+                  <div className="flex shrink-0 gap-1">
                     <Button
                       type="button"
                       variant="ghost"
+                      size="icon"
+                      title="Editar"
                       onClick={() => handleEdit(eq)}
                     >
                       <Pencil className="h-4 w-4" />
@@ -317,6 +320,8 @@ export default function EquipamentosPage() {
                     <Button
                       type="button"
                       variant="ghost"
+                      size="icon"
+                      title={eq.ativo ? "Desativar" : "Ativar"}
                       onClick={() => toggleAtivo(eq)}
                     >
                       {eq.ativo ? (

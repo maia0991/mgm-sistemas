@@ -605,40 +605,45 @@ export default function FinanceiroPage() {
 
   return (
     <Layout>
-      <div className="animate-fade-in space-y-6">
+      <div className="animate-fade-in space-y-4 md:space-y-6">
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div>
-            <h1 className="text-3xl font-bold text-foreground">Financeiro</h1>
+            <h1 className="text-2xl font-bold text-foreground md:text-3xl">Financeiro</h1>
             <p className="text-muted-foreground">Visão geral das finanças</p>
           </div>
 
-          <div className="flex flex-wrap gap-2">
-            <Button type="button" onClick={() => setOpenSangria(true)}>
-              <Plus className="mr-2 h-4 w-4" />
-              Nova Sangria
+          <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap">
+            <Button type="button" className="px-2 text-xs sm:px-4 sm:text-sm" onClick={() => setOpenSangria(true)}>
+              <Plus className="mr-1 h-4 w-4 sm:mr-2" />
+              <span className="sm:hidden">Sangria</span>
+              <span className="hidden sm:inline">Nova Sangria</span>
             </Button>
 
             <Button
               type="button"
               variant="outline"
+              className="px-2 text-xs sm:px-4 sm:text-sm"
               onClick={() => setOpenConta(true)}
             >
-              <Plus className="mr-2 h-4 w-4" />
-              Nova Conta a Pagar
+              <Plus className="mr-1 h-4 w-4 sm:mr-2" />
+              <span className="sm:hidden">A pagar</span>
+              <span className="hidden sm:inline">Nova Conta a Pagar</span>
             </Button>
 
             <Button
               type="button"
               variant="outline"
+              className="px-2 text-xs sm:px-4 sm:text-sm"
               onClick={() => setOpenContaReceber(true)}
             >
-              <Plus className="mr-2 h-4 w-4" />
-              Nova Conta a Receber
+              <Plus className="mr-1 h-4 w-4 sm:mr-2" />
+              <span className="sm:hidden">A receber</span>
+              <span className="hidden sm:inline">Nova Conta a Receber</span>
             </Button>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-5">
+        <div className="grid grid-cols-2 gap-3 md:gap-6 lg:grid-cols-5">
           <StatCard
             title="Valor Total em Contratos"
             value={formatCurrency(faturamentoTotal)}
@@ -672,12 +677,13 @@ export default function FinanceiroPage() {
             value={formatCurrency(saldoCaixa)}
             icon={Wallet}
             variant="success"
+            className="col-span-2 lg:col-span-1"
           />
         </div>
 
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-4">
-          <div className="rounded-[30px] border border-border bg-card p-5">
-            <p className="text-sm text-muted-foreground">
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-6">
+          <div className="rounded-[22px] border border-border bg-card p-4 md:rounded-[30px] md:p-5">
+            <p className="text-xs text-muted-foreground md:text-sm">
               Contas a Pagar Pendentes
             </p>
             <p className="text-2xl font-bold text-foreground">
@@ -685,8 +691,8 @@ export default function FinanceiroPage() {
             </p>
           </div>
 
-          <div className="rounded-[30px] border border-border bg-card p-5">
-            <p className="text-sm text-muted-foreground">
+          <div className="rounded-[22px] border border-border bg-card p-4 md:rounded-[30px] md:p-5">
+            <p className="text-xs text-muted-foreground md:text-sm">
               Contas a Pagar Vencidas
             </p>
             <p className="text-2xl font-bold text-destructive">
@@ -694,8 +700,8 @@ export default function FinanceiroPage() {
             </p>
           </div>
 
-          <div className="rounded-[30px] border border-border bg-card p-5">
-            <p className="text-sm text-muted-foreground">
+          <div className="rounded-[22px] border border-border bg-card p-4 md:rounded-[30px] md:p-5">
+            <p className="text-xs text-muted-foreground md:text-sm">
               Contas a Receber Pendentes
             </p>
             <p className="text-2xl font-bold text-warning">
@@ -703,8 +709,8 @@ export default function FinanceiroPage() {
             </p>
           </div>
 
-          <div className="rounded-[30px] border border-border bg-card p-5">
-            <p className="text-sm text-muted-foreground">
+          <div className="rounded-[22px] border border-border bg-card p-4 md:rounded-[30px] md:p-5">
+            <p className="text-xs text-muted-foreground md:text-sm">
               Contas a Receber Vencidas
             </p>
             <p className="text-2xl font-bold text-destructive">

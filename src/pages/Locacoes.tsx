@@ -367,31 +367,42 @@ export default function LocacoesPage() {
             filtered.map((l) => (
               <div
                 key={l.id}
-                className="rounded-[30px] border border-border bg-card p-5"
+                className="rounded-[22px] border border-border bg-card p-4 md:rounded-[30px] md:p-5"
               >
-                <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-                  <div className="space-y-2">
-                    <div className="flex flex-wrap items-center gap-3">
-                      <p className="font-semibold text-foreground">
-                        #{l.numero_contrato}
-                      </p>
+                <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between lg:gap-4">
+                  <div className="min-w-0 space-y-1 md:space-y-2">
+                    <div className="flex items-center justify-between gap-3 lg:justify-start">
+                      <div className="flex items-center gap-2">
+                        <p className="font-semibold text-foreground">
+                          #{l.numero_contrato}
+                        </p>
 
-                      <Badge className={situacaoColor(l.situacao || "")}>
-                        {situacaoLabel(l.situacao || "")}
-                      </Badge>
+                        <Badge className={situacaoColor(l.situacao || "")}>
+                          {situacaoLabel(l.situacao || "")}
+                        </Badge>
+                      </div>
+
+                      <p className="font-bold text-foreground lg:hidden">
+                        {formatCurrency(Number(l.valor_total_final || 0))}
+                      </p>
                     </div>
 
-                    <p className="text-sm text-muted-foreground">
-                      Cliente:{" "}
+                    <p className="truncate text-sm text-muted-foreground">
+                      <span className="hidden md:inline">Cliente: </span>
                       {l.clientes?.nome_completo || "Sem cliente"}
                     </p>
 
-                    <p className="text-sm text-muted-foreground">
+                    <p className="text-xs text-muted-foreground md:text-sm">
                       {formatDate(l.data_inicio || "")} →{" "}
                       {formatDate(l.data_previsao_entrega || "")}
+                      {Number(l.valor_total_pago || 0) > 0 && (
+                        <span className="text-success lg:hidden">
+                          {" "}· Entrada {formatCurrency(Number(l.valor_total_pago || 0))}
+                        </span>
+                      )}
                     </p>
 
-                    <p className="text-sm text-muted-foreground">
+                    <p className="hidden text-sm text-muted-foreground lg:block">
                       Total:{" "}
                       {formatCurrency(
                         Number(l.valor_total_final || 0)
@@ -399,7 +410,7 @@ export default function LocacoesPage() {
                     </p>
 
                     {Number(l.valor_total_pago || 0) > 0 && (
-                      <p className="text-sm text-success">
+                      <p className="hidden text-sm text-success lg:block">
                         Entrada:{" "}
                         {formatCurrency(
                           Number(l.valor_total_pago || 0)
@@ -408,7 +419,34 @@ export default function LocacoesPage() {
                     )}
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  {/* Celular: ações em uma linha só, com ícones */}
+                  <div className="grid grid-cols-6 gap-1 border-t border-border pt-2 sm:hidden">
+                    <ActionGuard fallbackLabel="" className="h-auto bg-muted px-0 py-2 text-muted-foreground">
+                      <AcaoIcone icone={Pencil} rotulo="Editar" onClick={() => handleEdit(l.id)} />
+                    </ActionGuard>
+                    <AcaoIcone icone={FileText} rotulo="Contrato" onClick={() => handlePrintContract(l.id)} />
+                    <AcaoIcone icone={Receipt} rotulo="Notinha" onClick={() => handlePrintComprovante(l.id)} />
+                    <AcaoIcone icone={CheckCircle} rotulo="Baixa" onClick={handleDarBaixa} />
+                    <ActionGuard fallbackLabel="" className="h-auto bg-muted px-0 py-2 text-muted-foreground">
+                      <AcaoIcone
+                        icone={RefreshCcw}
+                        rotulo="Renovar"
+                        onClick={() => handleRenew(l)}
+                        disabled={renewingId === l.id}
+                      />
+                    </ActionGuard>
+                    <ActionGuard fallbackLabel="" className="h-auto bg-muted px-0 py-2 text-muted-foreground">
+                      <AcaoIcone
+                        icone={Trash2}
+                        rotulo="Excluir"
+                        perigo
+                        onClick={() => handleDelete(l)}
+                        disabled={deletingId === l.id}
+                      />
+                    </ActionGuard>
+                  </div>
+
+                  <div className="hidden shrink-0 gap-2 sm:grid sm:grid-cols-3">
                     <ActionGuard fallbackLabel="Bloqueado">
                       <Button
                         type="button"
@@ -484,5 +522,33 @@ export default function LocacoesPage() {
         </div>
       </div>
     </Layout>
+  );
+}
+
+function AcaoIcone({
+  icone: Icone,
+  rotulo,
+  onClick,
+  disabled,
+  perigo = false,
+}: {
+  icone: React.ComponentType<{ className?: string }>;
+  rotulo: string;
+  onClick: () => void;
+  disabled?: boolean;
+  perigo?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      className={`flex flex-col items-center justify-center gap-1 rounded-xl py-1.5 text-[10px] font-semibold transition active:bg-muted disabled:opacity-50 ${
+        perigo ? "text-destructive" : "text-foreground"
+      }`}
+    >
+      <Icone className="h-5 w-5" />
+      {rotulo}
+    </button>
   );
 }

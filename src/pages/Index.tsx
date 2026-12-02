@@ -315,26 +315,26 @@ Estamos à disposição!`;
 
   return (
     <Layout>
-      <div className="animate-fade-in space-y-8">
-        <div className="relative overflow-hidden rounded-[35px] border border-border bg-gradient-to-br from-primary/20 via-background to-background p-8">
+      <div className="animate-fade-in space-y-5 md:space-y-8">
+        <div className="relative overflow-hidden rounded-[28px] border border-border bg-gradient-to-br from-primary/20 via-background to-background p-5 md:rounded-[35px] md:p-8">
           <div className="absolute right-0 top-0 h-40 w-40 rounded-full bg-primary/10 blur-3xl" />
 
-          <div className="relative z-10 flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+          <div className="relative z-10 flex flex-col gap-4 md:gap-6 lg:flex-row lg:items-center lg:justify-between">
             <div>
-              <p className="mb-2 text-sm font-semibold uppercase tracking-wider text-primary">
+              <p className="mb-2 hidden text-sm font-semibold uppercase tracking-wider text-primary md:block">
                 MGM Sistemas
               </p>
 
-              <h1 className="text-4xl font-black tracking-tight text-foreground">
+              <h1 className="text-2xl font-black tracking-tight text-foreground md:text-4xl">
                 Painel de Controle
               </h1>
 
-              <p className="mt-3 max-w-2xl text-muted-foreground">
+              <p className="mt-3 hidden max-w-2xl text-muted-foreground md:block">
                 Controle sua locadora com mais organização, rapidez e segurança.
               </p>
             </div>
 
-            <div className="flex flex-wrap gap-3">
+            <div className="grid grid-cols-2 gap-3 sm:flex sm:flex-wrap">
               <Button
                 onClick={() => navigate("/novo-aluguel")}
                 className="rounded-[30px] px-6"
@@ -354,55 +354,55 @@ Estamos à disposição!`;
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-4">
-          <div className="relative overflow-hidden rounded-[30px] border border-green-500/20 bg-gradient-to-br from-green-500/10 to-background p-6">
+        <div className="grid grid-cols-2 gap-3 md:gap-6 xl:grid-cols-4">
+          <div className="relative overflow-hidden rounded-[22px] md:rounded-[30px] border border-green-500/20 bg-gradient-to-br from-green-500/10 to-background p-4 md:p-6">
             <div className="absolute right-0 top-0 h-24 w-24 rounded-full bg-green-500/10 blur-2xl" />
             <div className="relative z-10">
-              <div className="mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-green-500/15">
-                <DollarSign className="h-7 w-7 text-green-500" />
+              <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl md:mb-5 md:h-14 md:w-14 md:rounded-2xl bg-green-500/15">
+                <DollarSign className="h-5 w-5 md:h-7 md:w-7 text-green-500" />
               </div>
-              <p className="text-sm text-muted-foreground">Faturamento Total</p>
-              <h2 className="mt-2 text-3xl font-black">
+              <p className="text-xs text-muted-foreground md:text-sm">Faturamento Total</p>
+              <h2 className="mt-1 text-xl font-black md:mt-2 md:text-3xl">
                 {formatCurrency(faturamento)}
               </h2>
             </div>
           </div>
 
-          <div className="relative overflow-hidden rounded-[30px] border border-primary/20 bg-gradient-to-br from-primary/10 to-background p-6">
+          <div className="relative overflow-hidden rounded-[22px] md:rounded-[30px] border border-primary/20 bg-gradient-to-br from-primary/10 to-background p-4 md:p-6">
             <div className="absolute right-0 top-0 h-24 w-24 rounded-full bg-primary/10 blur-2xl" />
             <div className="relative z-10">
-              <div className="mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/15">
-                <FileText className="h-7 w-7 text-primary" />
+              <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl md:mb-5 md:h-14 md:w-14 md:rounded-2xl bg-primary/15">
+                <FileText className="h-5 w-5 md:h-7 md:w-7 text-primary" />
               </div>
-              <p className="text-sm text-muted-foreground">Locações Ativas</p>
-              <h2 className="mt-2 text-3xl font-black">{ativas.length}</h2>
+              <p className="text-xs text-muted-foreground md:text-sm">Locações Ativas</p>
+              <h2 className="mt-1 text-xl font-black md:mt-2 md:text-3xl">{ativas.length}</h2>
             </div>
           </div>
 
-          <div className="relative overflow-hidden rounded-[30px] border border-yellow-500/20 bg-gradient-to-br from-yellow-500/10 to-background p-6">
+          <div className="relative overflow-hidden rounded-[22px] md:rounded-[30px] border border-yellow-500/20 bg-gradient-to-br from-yellow-500/10 to-background p-4 md:p-6">
             <div className="absolute right-0 top-0 h-24 w-24 rounded-full bg-yellow-500/10 blur-2xl" />
             <div className="relative z-10">
-              <div className="mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-yellow-500/15">
-                <TruckIcon className="h-7 w-7 text-yellow-500" />
+              <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl md:mb-5 md:h-14 md:w-14 md:rounded-2xl bg-yellow-500/15">
+                <TruckIcon className="h-5 w-5 md:h-7 md:w-7 text-yellow-500" />
               </div>
-              <p className="text-sm text-muted-foreground">Saídas Hoje</p>
-              <h2 className="mt-2 text-3xl font-black">{saidasHoje.length}</h2>
+              <p className="text-xs text-muted-foreground md:text-sm">Saídas Hoje</p>
+              <h2 className="mt-1 text-xl font-black md:mt-2 md:text-3xl">{saidasHoje.length}</h2>
             </div>
           </div>
 
-          <div className="relative overflow-hidden rounded-[30px] border border-cyan-500/20 bg-gradient-to-br from-cyan-500/10 to-background p-6">
+          <div className="relative overflow-hidden rounded-[22px] md:rounded-[30px] border border-cyan-500/20 bg-gradient-to-br from-cyan-500/10 to-background p-4 md:p-6">
             <div className="absolute right-0 top-0 h-24 w-24 rounded-full bg-cyan-500/10 blur-2xl" />
             <div className="relative z-10">
-              <div className="mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-cyan-500/15">
-                <ArrowDownToLine className="h-7 w-7 text-cyan-500" />
+              <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl md:mb-5 md:h-14 md:w-14 md:rounded-2xl bg-cyan-500/15">
+                <ArrowDownToLine className="h-5 w-5 md:h-7 md:w-7 text-cyan-500" />
               </div>
-              <p className="text-sm text-muted-foreground">Retornos Hoje</p>
-              <h2 className="mt-2 text-3xl font-black">{retornosHoje.length}</h2>
+              <p className="text-xs text-muted-foreground md:text-sm">Retornos Hoje</p>
+              <h2 className="mt-1 text-xl font-black md:mt-2 md:text-3xl">{retornosHoje.length}</h2>
             </div>
           </div>
         </div>
 
-        <div className="grid gap-6 lg:grid-cols-3">
+        <div className="hidden gap-6 lg:grid lg:grid-cols-3">
           <button
             type="button"
             onClick={() => navigate("/novo-aluguel")}
@@ -440,9 +440,9 @@ Estamos à disposição!`;
           </button>
         </div>
 
-        <div className="rounded-[35px] border border-border bg-card p-6">
-          <div className="mb-6">
-            <h2 className="text-2xl font-black">Disponibilidade de Estoque</h2>
+        <div className="rounded-[28px] border border-border bg-card p-4 md:rounded-[35px] md:p-6">
+          <div className="mb-4 md:mb-6">
+            <h2 className="text-lg font-black md:text-2xl">Disponibilidade de Estoque</h2>
             <p className="text-sm text-muted-foreground">
               Equipamentos disponíveis para locação
             </p>
@@ -455,7 +455,7 @@ Estamos à disposição!`;
               Nenhum equipamento cadastrado.
             </p>
           ) : (
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+            <div className="grid grid-cols-2 gap-3 md:gap-4 xl:grid-cols-3">
               {equipamentos.map((eq) => {
                 const quantidadeDisponivel = Number(eq.quantidade_disponivel || 0);
                 const status = getEstoqueStatus(quantidadeDisponivel);
@@ -463,24 +463,27 @@ Estamos à disposição!`;
                 return (
                   <div
                     key={eq.id}
-                    className={`rounded-[25px] border p-5 ${status.boxClass}`}
+                    className={`rounded-[20px] border p-3 md:rounded-[25px] md:p-5 ${status.boxClass}`}
                   >
-                    <div className="flex items-start justify-between gap-4">
-                      <div>
-                        <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                    <div className="flex flex-col-reverse items-start gap-2 md:flex-row md:justify-between md:gap-4">
+                      <div className="min-w-0">
+                        <p className="line-clamp-2 text-[11px] font-bold uppercase tracking-wider text-muted-foreground md:text-xs">
                           {eq.nome || "Sem nome"}
                         </p>
 
-                        <h3 className={`mt-3 text-4xl font-black ${status.valueClass}`}>
+                        <h3 className={`mt-1 text-2xl font-black md:mt-3 md:text-4xl ${status.valueClass}`}>
                           {quantidadeDisponivel}
                         </h3>
 
-                        <p className="text-sm text-muted-foreground">
+                        <p className="text-xs text-muted-foreground md:text-sm">
                           unidades disponíveis
                         </p>
                       </div>
 
-                      <Badge className={`rounded-full ${status.textClass}`}>
+                      <Badge
+                        variant="outline"
+                        className={`shrink-0 rounded-full border-current bg-background/60 text-[10px] md:text-xs ${status.textClass}`}
+                      >
                         {status.label}
                       </Badge>
                     </div>
@@ -491,9 +494,9 @@ Estamos à disposição!`;
           )}
         </div>
 
-        <div className="rounded-[35px] border border-border bg-card p-6">
-          <div className="mb-6">
-            <h2 className="text-2xl font-black">Avisos e Cobranças</h2>
+        <div className="rounded-[28px] border border-border bg-card p-4 md:rounded-[35px] md:p-6">
+          <div className="mb-4 md:mb-6">
+            <h2 className="text-lg font-black md:text-2xl">Avisos e Cobranças</h2>
             <p className="text-sm text-muted-foreground">
               Locações próximas do vencimento
             </p>
@@ -514,16 +517,16 @@ Estamos à disposição!`;
                 return (
                   <div
                     key={locacao.id}
-                    className="rounded-[25px] border border-border bg-secondary/50 p-5"
+                    className="rounded-[20px] border border-border bg-secondary/50 p-4 md:rounded-[25px] md:p-5"
                   >
-                    <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                    <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                       <div>
-                        <h3 className="text-lg font-bold">
+                        <h3 className="text-base font-bold md:text-lg">
                           #{locacao.numero_contrato ?? "-"} —{" "}
                           {locacao.clientes?.nome_completo || "Sem cliente"}
                         </h3>
 
-                        <div className="mt-3 flex flex-wrap gap-4 text-sm text-muted-foreground">
+                        <div className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 text-xs text-muted-foreground md:mt-3 md:text-sm">
                           <p>Locou: {formatDate(locacao.data_inicio || "")}</p>
                           <p>
                             Devolve:{" "}

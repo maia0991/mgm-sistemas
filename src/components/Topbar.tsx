@@ -109,7 +109,13 @@ const adminMenus: MenuItem[] = [
   },
 ];
 
-export default function Topbar() {
+export default function Topbar({
+  mobileOpen: mobileOpenProp,
+  onMobileOpenChange,
+}: {
+  mobileOpen?: boolean;
+  onMobileOpenChange?: (aberto: boolean) => void;
+} = {}) {
   const location = useLocation();
 
   const {
@@ -123,7 +129,15 @@ export default function Topbar() {
 
   const [nomeEmpresa, setNomeEmpresa] = useState("MGM Sistemas");
   const [logoEmpresa, setLogoEmpresa] = useState<string | null>(null);
-  const [mobileOpen, setMobileOpen] = useState(false);
+  // O menu do celular pode ser controlado pelo Layout (botão "Menu" da barra
+  // inferior) ou funcionar sozinho.
+  const [mobileOpenLocal, setMobileOpenLocal] = useState(false);
+  const mobileOpen = mobileOpenProp ?? mobileOpenLocal;
+  const setMobileOpen = (valor: boolean | ((v: boolean) => boolean)) => {
+    const novo = typeof valor === "function" ? valor(mobileOpen) : valor;
+    if (onMobileOpenChange) onMobileOpenChange(novo);
+    else setMobileOpenLocal(novo);
+  };
 
   useEffect(() => {
     async function fetchNomeEmpresa() {
@@ -158,6 +172,7 @@ export default function Topbar() {
 
   useEffect(() => {
     setMobileOpen(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.pathname]);
 
   const isAdmin = role === "admin";
@@ -178,9 +193,12 @@ export default function Topbar() {
 
   const temLogo = !!logoEmpresa && logoEmpresa.trim() !== "";
 
+  // Locadora sem bloqueio usa o botão "Menu" da barra inferior no celular.
+  const usaBarraInferior = !isAdmin && !bloqueioParcial;
+
   return (
     <header className="fixed left-0 right-0 top-0 z-50 border-b border-border bg-background">
-      <div className="flex h-20 items-center justify-between gap-3 px-4 md:px-6">
+      <div className="flex h-16 items-center justify-between gap-3 px-4 md:px-6 lg:h-20">
         <Link to={homeLink} className="flex min-w-0 items-center gap-3">
           <div className="bg-primary flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full font-bold text-white">
             {temLogo ? (
@@ -277,7 +295,9 @@ export default function Topbar() {
           <button
             type="button"
             onClick={() => setMobileOpen((prev) => !prev)}
-            className="flex items-center gap-2 rounded-xl border border-border px-3 py-2 text-sm font-semibold lg:hidden"
+            className={`items-center gap-2 rounded-xl border border-border px-3 py-2 text-sm font-semibold lg:hidden ${
+              usaBarraInferior ? "hidden" : "flex"
+            }`}
           >
             {mobileOpen ? (
               <X className="h-4 w-4" />
@@ -299,47 +319,18 @@ export default function Topbar() {
       </div>
 
       {mobileOpen && (
-        <div className="max-h-[calc(100vh-80px)] overflow-auto border-t border-border bg-background px-4 py-4 lg:hidden">
+        <div
+          className={`overflow-auto border-t border-border bg-background px-4 py-4 shadow-xl lg:hidden ${
+            usaBarraInferior
+              ? "max-h-[calc(100dvh-64px-64px)]"
+              : "max-h-[calc(100dvh-64px)]"
+          }`}
+        >
           <div className="space-y-4">
-            {menus.map((menu) => (
-              <div
-                key={menu.label}
-                className="rounded-2xl border border-border bg-card p-3"
-              >
-                <p className="mb-2 text-sm font-bold text-foreground">
-                  {menu.label}
-                </p>
-
-                <div className="space-y-1">
-                  {menu.links.map((link) => {
-                    const active = location.pathname === link.to;
-
-                    const Icon = link.icon;
-
-                    return (
-                      <Link
-                        key={link.to}
-                        to={link.to}
-                        className={`flex items-center gap-3 rounded-xl px-3 py-3 text-sm ${
-                          active
-                            ? "bg-primary/10 text-primary"
-                            : "hover:bg-muted"
-                        }`}
-                      >
-                        {Icon ? <Icon className="h-4 w-4" /> : null}
-
-                        {link.label}
-                      </Link>
-                    );
-                  })}
-                </div>
-              </div>
-            ))}
-
             {!isAdmin && (
               <Link
                 to="/minhas-faturas"
-                className={`flex w-full items-center justify-center gap-2 rounded-2xl px-4 py-3 text-sm font-bold ${
+                className={`flex w-full items-center justify-center gap-2 rounded-2xl px-4 py-2.5 text-sm font-bold ${
                   statusFinanceiro === "expired" ||
                   statusFinanceiro === "blocked"
                     ? "border border-red-500/30 bg-red-500/15 text-red-500"
@@ -347,7 +338,7 @@ export default function Topbar() {
                       (typeof diasParaVencimento === "number" &&
                         diasParaVencimento <= 3)
                     ? "border border-yellow-500/30 bg-yellow-500/15 text-yellow-500"
-                    : "border border-green-500/30 bg-green-500/15 text-green-500"
+                    : "border border-green-500/30 bg-green-500/15 text-green-600"
                 }`}
               >
                 {statusFinanceiro === "expired" ||
@@ -358,14 +349,43 @@ export default function Topbar() {
                       diasParaVencimento <= 3)
                   ? "🟡"
                   : "🟢"}
-
                 Minhas Faturas
               </Link>
             )}
 
+            {menus.map((menu) => (
+              <div key={menu.label}>
+                <p className="mb-2 px-1 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                  {menu.label}
+                </p>
+
+                <div className="grid grid-cols-3 gap-2">
+                  {menu.links.map((link) => {
+                    const active = location.pathname === link.to;
+                    const Icon = link.icon;
+
+                    return (
+                      <Link
+                        key={link.to + link.label}
+                        to={link.to}
+                        className={`flex flex-col items-center justify-center gap-1.5 rounded-2xl border px-2 py-3 text-center text-[11px] font-semibold leading-tight ${
+                          active
+                            ? "border-primary/40 bg-primary/10 text-primary"
+                            : "border-border bg-card hover:bg-muted"
+                        }`}
+                      >
+                        {Icon ? <Icon className="h-5 w-5" /> : null}
+                        {link.label}
+                      </Link>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+
             <button
               onClick={signOut}
-              className="flex w-full items-center justify-center gap-2 rounded-2xl border border-destructive/30 px-4 py-3 text-sm font-semibold text-destructive"
+              className="flex w-full items-center justify-center gap-2 rounded-2xl border border-destructive/30 px-4 py-2.5 text-sm font-semibold text-destructive"
             >
               <LogOut className="h-4 w-4" />
               Sair

@@ -6,6 +6,7 @@ interface StatCardProps {
   value: string;
   icon: LucideIcon;
   variant?: "default" | "primary" | "success" | "warning" | "destructive";
+  className?: string;
 }
 
 const variantClasses: Record<string, string> = {
@@ -24,20 +25,21 @@ const iconVariantClasses: Record<string, string> = {
   destructive: "text-destructive",
 };
 
-export default function StatCard({ title, value, icon: Icon, variant = "default" }: StatCardProps) {
+export default function StatCard({ title, value, icon: Icon, variant = "default", className }: StatCardProps) {
   return (
     <div
       className={cn(
-        "animate-fade-in rounded-[30px] border p-6 transition-all hover:scale-[1.02]",
-        variantClasses[variant]
+        "animate-fade-in rounded-[22px] border p-4 transition-all hover:scale-[1.02] md:rounded-[30px] md:p-6",
+        variantClasses[variant],
+        className
       )}
     >
-      <div className="flex items-center justify-between">
-        <div>
-          <p className="text-sm text-muted-foreground">{title}</p>
-          <p className="mt-1 text-2xl font-bold text-foreground">{value}</p>
+      <div className="flex items-start justify-between gap-2 md:items-center">
+        <div className="min-w-0">
+          <p className="text-xs text-muted-foreground md:text-sm">{title}</p>
+          <p className="mt-1 truncate text-lg font-bold text-foreground md:text-2xl">{value}</p>
         </div>
-        <div className={cn("rounded-2xl bg-secondary p-3", iconVariantClasses[variant])}>
+        <div className={cn("hidden shrink-0 rounded-2xl bg-secondary p-3 sm:block", iconVariantClasses[variant])}>
           <Icon className="h-5 w-5" />
         </div>
       </div>
