@@ -37,9 +37,9 @@ export default function StatCard({ title, value, icon: Icon, variant = "default"
       <div className="flex items-start justify-between gap-2 md:items-center">
         <div className="min-w-0">
           <p className="text-xs text-muted-foreground md:text-sm">{title}</p>
-          <p className="mt-1 truncate text-lg font-bold text-foreground md:text-2xl">{value}</p>
+          <p className="mt-1 whitespace-nowrap text-lg font-bold text-foreground md:text-2xl lg:text-lg">{value}</p>
         </div>
-        <div className={cn("hidden shrink-0 rounded-2xl bg-secondary p-3 sm:block", iconVariantClasses[variant])}>
+        <div className={cn("hidden shrink-0 rounded-2xl bg-secondary p-3 sm:block lg:hidden", iconVariantClasses[variant])}>
           <Icon className="h-5 w-5" />
         </div>
       </div>
