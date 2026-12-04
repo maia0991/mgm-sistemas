@@ -64,8 +64,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [bloqueioParcial, setBloqueioParcial] = useState(false);
 
   const mountedRef = useRef(true);
+  // Usuário cujos dados (perfil, papel, financeiro) já estão carregados.
+  // Serve para não recarregar tudo quando o Supabase só confirma a mesma
+  // sessão (ex.: ao voltar para a aba ou ao renovar o token) — antes isso
+  // mostrava "Carregando...", remontava a página e fechava formulários abertos.
+  const usuarioCarregadoRef = useRef<string | null>(null);
+  const carregandoUsuarioRef = useRef<string | null>(null);
 
   const clearAuthState = useCallback(() => {
+    usuarioCarregadoRef.current = null;
+    carregandoUsuarioRef.current = null;
     setSession(null);
     setUser(null);
     setPerfil(null);
@@ -77,6 +85,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const fetchUserData = useCallback(async (userId: string) => {
+    // Mesmo usuário já carregado (ou carregando): não recarrega nem mostra
+    // a tela de carregamento de novo.
+    if (
+      usuarioCarregadoRef.current === userId ||
+      carregandoUsuarioRef.current === userId
+    ) {
+      return;
+    }
+    carregandoUsuarioRef.current = userId;
+
     try {
       setLoading(true);
 
@@ -211,6 +229,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       clearAuthState();
     } finally {
+      // Se não foi limpo no caminho (sem permissão, bloqueado...), marca como
+      // carregado para os próximos avisos da mesma sessão não recarregarem.
+      if (carregandoUsuarioRef.current === userId) {
+        usuarioCarregadoRef.current = userId;
+        carregandoUsuarioRef.current = null;
+      }
       if (mountedRef.current) {
         setLoading(false);
       }
