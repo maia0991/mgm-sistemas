@@ -8,6 +8,7 @@ import {
   FileText,
   TruckIcon,
   ArrowDownToLine,
+  AlertTriangle,
 } from "lucide-react";
 import { format } from "date-fns";
 import { Badge } from "@/components/ui/badge";
@@ -27,6 +28,7 @@ type ItemLocacaoResumo = {
 
 type LocacaoDashboardItem = {
   id: string;
+  data_devolucao_real?: string | null;
   numero_contrato?: number | string | null;
   situacao?: string | null;
   data_inicio?: string | null;
@@ -128,23 +130,56 @@ export default function Dashboard() {
     [locacoes]
   );
 
-  const faturamento = useMemo(
-    () =>
-      locacoes
-        .filter((l) => l.situacao === "finalizado")
-        .reduce((acc, l) => acc + Number(l.valor_total_final || 0), 0),
-    [locacoes]
-  );
-
   const saidasHoje = useMemo(
     () => locacoes.filter((l) => l.data_inicio === hoje),
     [locacoes, hoje]
   );
 
   const retornosHoje = useMemo(
-    () => locacoes.filter((l) => l.data_previsao_entrega === hoje),
+    () =>
+      locacoes.filter(
+        (l) => l.situacao === "ativo" && l.data_previsao_entrega === hoje
+      ),
     [locacoes, hoje]
   );
+
+  const atrasadas = useMemo(
+    () =>
+      locacoes.filter(
+        (l) =>
+          l.situacao === "ativo" &&
+          !!l.data_previsao_entrega &&
+          l.data_previsao_entrega < hoje
+      ),
+    [locacoes, hoje]
+  );
+
+  // Faturado no mês: locações finalizadas com devolução no mês atual.
+  const mesAtual = hoje.slice(0, 7);
+  const faturadoMes = useMemo(
+    () =>
+      locacoes
+        .filter(
+          (l) =>
+            l.situacao === "finalizado" &&
+            (l.data_devolucao_real || "").startsWith(mesAtual)
+        )
+        .reduce((acc, l) => acc + Number(l.valor_total_final || 0), 0),
+    [locacoes, mesAtual]
+  );
+
+  const saudacao = (() => {
+    const h = new Date().getHours();
+    return h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite";
+  })();
+  const dataHoje = (() => {
+    const t = new Date().toLocaleDateString("pt-BR", {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+    });
+    return t.charAt(0).toUpperCase() + t.slice(1);
+  })();
 
   const locacoesAvisos = useMemo(
     () =>
@@ -316,128 +351,80 @@ Estamos à disposição!`;
   return (
     <Layout>
       <div className="animate-fade-in space-y-5 md:space-y-8">
-        <div className="relative overflow-hidden rounded-[28px] border border-border bg-gradient-to-br from-primary/20 via-background to-background p-5 md:rounded-[35px] md:p-8">
-          <div className="absolute right-0 top-0 h-40 w-40 rounded-full bg-primary/10 blur-3xl" />
+        <div className="flex flex-col gap-4 rounded-[28px] border border-border bg-gradient-to-br from-primary/15 via-background to-background p-5 md:flex-row md:items-center md:justify-between md:rounded-[35px] md:p-7">
+          <div>
+            <p className="text-sm text-muted-foreground">{dataHoje}</p>
+            <h1 className="mt-1 text-2xl font-black tracking-tight text-foreground md:text-3xl">
+              {saudacao}
+              {empresa?.nome_empresa ? `, ${empresa.nome_empresa}` : ""}!
+            </h1>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {retornosHoje.length > 0 || saidasHoje.length > 0
+                ? `Hoje: ${saidasHoje.length} saída(s) e ${retornosHoje.length} devolução(ões) previstas.`
+                : "Nenhuma saída ou devolução prevista para hoje."}
+              {atrasadas.length > 0 && (
+                <span className="font-semibold text-red-600">
+                  {" "}
+                  {atrasadas.length} locação(ões) atrasada(s).
+                </span>
+              )}
+            </p>
+          </div>
 
-          <div className="relative z-10 flex flex-col gap-4 md:gap-6 lg:flex-row lg:items-center lg:justify-between">
-            <div>
-              <p className="mb-2 hidden text-sm font-semibold uppercase tracking-wider text-primary md:block">
-                MGM Sistemas
-              </p>
-
-              <h1 className="text-2xl font-black tracking-tight text-foreground md:text-4xl">
-                Painel de Controle
-              </h1>
-
-              <p className="mt-3 hidden max-w-2xl text-muted-foreground md:block">
-                Controle sua locadora com mais organização, rapidez e segurança.
-              </p>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3 sm:flex sm:flex-wrap">
-              <Button
-                onClick={() => navigate("/novo-aluguel")}
-                className="rounded-[30px] px-6"
-              >
-                Novo Aluguel
-              </Button>
-
-              <Button
-                variant="secondary"
-                onClick={goToDevolucao}
-                className="gap-2 rounded-[30px] px-6"
-              >
-                <ArrowDownToLine className="h-4 w-4" />
-                Dar Baixa
-              </Button>
-            </div>
+          <div className="grid grid-cols-2 gap-3 sm:flex sm:flex-wrap">
+            <Button
+              onClick={() => navigate("/novo-aluguel")}
+              className="rounded-[30px] px-6"
+            >
+              Novo Aluguel
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={goToDevolucao}
+              className="gap-2 rounded-[30px] px-6"
+            >
+              <ArrowDownToLine className="h-4 w-4" />
+              Dar Baixa
+            </Button>
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-3 md:gap-6 xl:grid-cols-4">
-          <div className="relative overflow-hidden rounded-[22px] md:rounded-[30px] border border-green-500/20 bg-gradient-to-br from-green-500/10 to-background p-4 md:p-6">
-            <div className="absolute right-0 top-0 h-24 w-24 rounded-full bg-green-500/10 blur-2xl" />
-            <div className="relative z-10">
-              <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl md:mb-5 md:h-14 md:w-14 md:rounded-2xl bg-green-500/15">
-                <DollarSign className="h-5 w-5 md:h-7 md:w-7 text-green-500" />
-              </div>
-              <p className="text-xs text-muted-foreground md:text-sm">Faturamento Total</p>
-              <h2 className="mt-1 text-xl font-black md:mt-2 md:text-3xl">
-                {formatCurrency(faturamento)}
-              </h2>
-            </div>
-          </div>
-
-          <div className="relative overflow-hidden rounded-[22px] md:rounded-[30px] border border-primary/20 bg-gradient-to-br from-primary/10 to-background p-4 md:p-6">
-            <div className="absolute right-0 top-0 h-24 w-24 rounded-full bg-primary/10 blur-2xl" />
-            <div className="relative z-10">
-              <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl md:mb-5 md:h-14 md:w-14 md:rounded-2xl bg-primary/15">
-                <FileText className="h-5 w-5 md:h-7 md:w-7 text-primary" />
-              </div>
-              <p className="text-xs text-muted-foreground md:text-sm">Locações Ativas</p>
-              <h2 className="mt-1 text-xl font-black md:mt-2 md:text-3xl">{ativas.length}</h2>
-            </div>
-          </div>
-
-          <div className="relative overflow-hidden rounded-[22px] md:rounded-[30px] border border-yellow-500/20 bg-gradient-to-br from-yellow-500/10 to-background p-4 md:p-6">
-            <div className="absolute right-0 top-0 h-24 w-24 rounded-full bg-yellow-500/10 blur-2xl" />
-            <div className="relative z-10">
-              <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl md:mb-5 md:h-14 md:w-14 md:rounded-2xl bg-yellow-500/15">
-                <TruckIcon className="h-5 w-5 md:h-7 md:w-7 text-yellow-500" />
-              </div>
-              <p className="text-xs text-muted-foreground md:text-sm">Saídas Hoje</p>
-              <h2 className="mt-1 text-xl font-black md:mt-2 md:text-3xl">{saidasHoje.length}</h2>
-            </div>
-          </div>
-
-          <div className="relative overflow-hidden rounded-[22px] md:rounded-[30px] border border-cyan-500/20 bg-gradient-to-br from-cyan-500/10 to-background p-4 md:p-6">
-            <div className="absolute right-0 top-0 h-24 w-24 rounded-full bg-cyan-500/10 blur-2xl" />
-            <div className="relative z-10">
-              <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl md:mb-5 md:h-14 md:w-14 md:rounded-2xl bg-cyan-500/15">
-                <ArrowDownToLine className="h-5 w-5 md:h-7 md:w-7 text-cyan-500" />
-              </div>
-              <p className="text-xs text-muted-foreground md:text-sm">Retornos Hoje</p>
-              <h2 className="mt-1 text-xl font-black md:mt-2 md:text-3xl">{retornosHoje.length}</h2>
-            </div>
-          </div>
-        </div>
-
-        <div className="hidden gap-6 lg:grid lg:grid-cols-3">
-          <button
-            type="button"
-            onClick={() => navigate("/novo-aluguel")}
-            className="rounded-[30px] border border-border bg-card p-6 text-left transition hover:scale-[1.02] hover:border-primary/30"
-          >
-            <FileText className="mb-5 h-10 w-10 text-primary" />
-            <h3 className="text-xl font-bold">Novo Aluguel</h3>
-            <p className="mt-2 text-sm text-muted-foreground">
-              Criar contrato e iniciar nova locação.
-            </p>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => navigate("/clientes")}
-            className="rounded-[30px] border border-border bg-card p-6 text-left transition hover:scale-[1.02] hover:border-primary/30"
-          >
-            <TruckIcon className="mb-5 h-10 w-10 text-primary" />
-            <h3 className="text-xl font-bold">Clientes</h3>
-            <p className="mt-2 text-sm text-muted-foreground">
-              Gerencie seus clientes cadastrados.
-            </p>
-          </button>
-
-          <button
-            type="button"
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4 xl:grid-cols-5">
+          <CardResumo
+            titulo="Faturado no mês"
+            valor={formatCurrency(faturadoMes)}
+            icone={DollarSign}
+            cor="green"
             onClick={() => navigate("/financeiro")}
-            className="rounded-[30px] border border-border bg-card p-6 text-left transition hover:scale-[1.02] hover:border-primary/30"
-          >
-            <DollarSign className="mb-5 h-10 w-10 text-primary" />
-            <h3 className="text-xl font-bold">Financeiro</h3>
-            <p className="mt-2 text-sm text-muted-foreground">
-              Controle entradas, saídas e faturamento.
-            </p>
-          </button>
+          />
+          <CardResumo
+            titulo="Locações ativas"
+            valor={String(ativas.length)}
+            icone={FileText}
+            cor="blue"
+            onClick={() => navigate("/alugueis")}
+          />
+          <CardResumo
+            titulo="Saídas hoje"
+            valor={String(saidasHoje.length)}
+            icone={TruckIcon}
+            cor="yellow"
+            onClick={() => navigate("/alugueis")}
+          />
+          <CardResumo
+            titulo="Devoluções hoje"
+            valor={String(retornosHoje.length)}
+            icone={ArrowDownToLine}
+            cor="cyan"
+            onClick={goToDevolucao}
+          />
+          <CardResumo
+            titulo="Atrasadas"
+            valor={String(atrasadas.length)}
+            icone={AlertTriangle}
+            cor={atrasadas.length > 0 ? "red" : "gray"}
+            onClick={goToDevolucao}
+          />
         </div>
 
         <div className="rounded-[28px] border border-border bg-card p-4 md:rounded-[35px] md:p-6">
@@ -568,5 +555,45 @@ Estamos à disposição!`;
         </div>
       </div>
     </Layout>
+  );
+}
+
+const CORES_CARD: Record<string, { borda: string; fundo: string; icone: string }> = {
+  green: { borda: "border-green-500/20", fundo: "bg-green-500/10", icone: "text-green-600" },
+  blue: { borda: "border-primary/20", fundo: "bg-primary/10", icone: "text-primary" },
+  yellow: { borda: "border-yellow-500/20", fundo: "bg-yellow-500/10", icone: "text-yellow-600" },
+  cyan: { borda: "border-cyan-500/20", fundo: "bg-cyan-500/10", icone: "text-cyan-600" },
+  red: { borda: "border-red-500/30", fundo: "bg-red-500/10", icone: "text-red-600" },
+  gray: { borda: "border-border", fundo: "bg-muted", icone: "text-muted-foreground" },
+};
+
+function CardResumo({
+  titulo,
+  valor,
+  icone: Icone,
+  cor,
+  onClick,
+}: {
+  titulo: string;
+  valor: string;
+  icone: React.ComponentType<{ className?: string }>;
+  cor: keyof typeof CORES_CARD;
+  onClick: () => void;
+}) {
+  const c = CORES_CARD[cor];
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`rounded-[22px] border bg-card p-4 text-left transition hover:-translate-y-0.5 hover:shadow-lg md:p-5 ${c.borda}`}
+    >
+      <div className={`mb-3 flex h-10 w-10 items-center justify-center rounded-xl ${c.fundo}`}>
+        <Icone className={`h-5 w-5 ${c.icone}`} />
+      </div>
+      <p className="text-xs text-muted-foreground md:text-sm">{titulo}</p>
+      <p className="mt-1 whitespace-nowrap text-xl font-black text-foreground md:text-2xl">
+        {valor}
+      </p>
+    </button>
   );
 }

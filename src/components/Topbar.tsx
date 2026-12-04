@@ -5,7 +5,6 @@ import { supabase } from "@/integrations/supabase/client";
 import ThemeToggle from "./ThemeToggle";
 
 import {
-  ChevronDown,
   Package,
   Users,
   FileText,
@@ -25,18 +24,18 @@ import {
   X,
 } from "lucide-react";
 
-type MenuLink = {
+export type MenuLink = {
   to: string;
   label: string;
   icon?: React.ComponentType<{ className?: string }>;
 };
 
-type MenuItem = {
+export type MenuItem = {
   label: string;
   links: MenuLink[];
 };
 
-const clienteMenus: MenuItem[] = [
+export const clienteMenus: MenuItem[] = [
   {
     label: "Cadastros",
     links: [
@@ -78,7 +77,7 @@ const clienteMenus: MenuItem[] = [
   },
 ];
 
-const clienteMenusBloqueioParcial: MenuItem[] = [
+export const clienteMenusBloqueioParcial: MenuItem[] = [
   {
     label: "Operações",
     links: [
@@ -88,7 +87,7 @@ const clienteMenusBloqueioParcial: MenuItem[] = [
   },
 ];
 
-const adminMenus: MenuItem[] = [
+export const adminMenus: MenuItem[] = [
   {
     label: "Painel",
     links: [
@@ -223,44 +222,6 @@ export default function Topbar({
           </div>
         </Link>
 
-        <nav className="hidden items-center gap-6 lg:flex">
-          {menus.map((menu) => (
-            <div key={menu.label} className="group relative">
-              <button
-                type="button"
-                className="flex items-center gap-1 text-sm font-semibold"
-              >
-                {menu.label}
-
-                <ChevronDown className="h-4 w-4" />
-              </button>
-
-              <div className="invisible absolute top-full mt-3 w-64 rounded-xl border bg-card p-2 opacity-0 shadow-xl transition-all group-hover:visible group-hover:opacity-100">
-                {menu.links.map((link) => {
-                  const active = location.pathname === link.to;
-
-                  const Icon = link.icon;
-
-                  return (
-                    <Link
-                      key={link.to}
-                      to={link.to}
-                      className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm ${
-                        active
-                          ? "bg-primary/10 text-primary"
-                          : "hover:bg-muted"
-                      }`}
-                    >
-                      {Icon ? <Icon className="h-4 w-4" /> : null}
-
-                      {link.label}
-                    </Link>
-                  );
-                })}
-              </div>
-            </div>
-          ))}
-        </nav>
 
         {!isAdmin && (
           <Link

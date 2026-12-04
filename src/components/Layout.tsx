@@ -1,6 +1,7 @@
 import AvisoFinanceiro from "./AvisoFinanceiro";
 import Topbar from "./Topbar";
 import BottomNav from "./BottomNav";
+import DesktopSidebar from "./DesktopSidebar";
 import { useAuth } from "@/contexts/AuthContext";
 import { ReactNode, useState } from "react";
 
@@ -29,10 +30,12 @@ export default function Layout({ children }: { children: ReactNode }) {
 
       <Topbar mobileOpen={menuAberto} onMobileOpenChange={setMenuAberto} />
 
+      <DesktopSidebar />
+
       <AvisoFinanceiro />
 
       <main
-        className={`min-h-screen px-4 pt-20 md:px-6 lg:pt-28 ${
+        className={`min-h-screen px-4 pt-20 md:px-6 lg:pl-[17rem] lg:pr-8 lg:pt-28 ${
           mostrarBarraInferior ? "pb-28 lg:pb-6" : "pb-6"
         }`}
       >

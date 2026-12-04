@@ -14,6 +14,7 @@ import {
   tipoCobrancaLabel,
 } from "@/lib/calculos";
 import Layout from "@/components/Layout";
+import { AlertaClienteDevedor } from "@/components/SituacaoCliente";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -625,6 +626,13 @@ export default function NovaLocacaoPage() {
               >
                 Trocar cliente
               </Button>
+            )}
+
+            {clienteId && (
+              <AlertaClienteDevedor
+                clienteId={clienteId}
+                clienteNome={clientes.find((c) => c.id === clienteId)?.nome_completo}
+              />
             )}
           </div>
         </div>

@@ -6,7 +6,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
-import { Plus, Pencil, Ban, CheckCircle, X, Search } from "lucide-react";
+import { Plus, Pencil, Ban, CheckCircle, X, Search, History } from "lucide-react";
+import { HistoricoClienteDialog } from "@/components/SituacaoCliente";
 import ActionGuard from "@/components/ActionGuard";
 import { useBillingAccess } from "@/hooks/useBillingAccess";
 import { useAuth } from "@/contexts/AuthContext";
@@ -89,6 +90,7 @@ export default function ClientesPage() {
   const { locadoraId } = useAuth();
 
   const [clientes, setClientes] = useState<ClienteRow[]>([]);
+  const [historico, setHistorico] = useState<ClienteRow | null>(null);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
 
@@ -386,7 +388,16 @@ export default function ClientesPage() {
                     )}
                   </div>
 
-                  <div className="flex gap-2">
+                  <div className="flex shrink-0 gap-1">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      title="Histórico do cliente"
+                      onClick={() => setHistorico(cliente)}
+                    >
+                      <History className="h-4 w-4" />
+                    </Button>
+
                     <ActionGuard fallbackLabel="Edição bloqueada">
                       <Button
                         type="button"
@@ -637,6 +648,12 @@ export default function ClientesPage() {
           </div>
         )}
       </div>
+      {historico && (
+        <HistoricoClienteDialog
+          cliente={{ id: historico.id, nome_completo: historico.nome_completo }}
+          onClose={() => setHistorico(null)}
+        />
+      )}
     </Layout>
   );
 }

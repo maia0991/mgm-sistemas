@@ -25,7 +25,7 @@ function formatarData(data: string | null) {
 
 export default function AvisoFinanceiro() {
   const { statusFinanceiro, diasParaVencimento, role, locadoraId } = useAuth();
-  const [fechado, setFechado] = useState(false);
+  const [fechadoAgora, setFechadoAgora] = useState(false);
   const [fatura, setFatura] = useState<FaturaPendente | null>(null);
   const navigate = useNavigate();
   const location = useLocation();
@@ -64,6 +64,25 @@ export default function AvisoFinanceiro() {
   if (!temAviso) return null;
 
   const podeFechar = statusFinanceiro !== "expired" && statusFinanceiro !== "blocked";
+  // Depois de fechado, o aviso não volta ao trocar de tela: só no dia seguinte
+  // ou se a situação mudar (nova fatura, vencido...).
+  const hojeChave = new Date().toISOString().slice(0, 10);
+  const chaveFechado = `mgm_aviso_fechado_${statusFinanceiro ?? "ok"}_${fatura?.id ?? ""}_${hojeChave}`;
+  let fechado = fechadoAgora;
+  try {
+    fechado = fechado || sessionStorage.getItem(chaveFechado) === "1";
+  } catch {
+    // navegador sem armazenamento: vale só o estado da tela
+  }
+  const setFechado = (v: boolean) => {
+    setFechadoAgora(v);
+    try {
+      if (v) sessionStorage.setItem(chaveFechado, "1");
+    } catch {
+      // ignora
+    }
+  };
+
   if (fechado && podeFechar) return null;
 
   const bloqueado = statusFinanceiro === "blocked";

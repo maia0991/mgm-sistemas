@@ -7,6 +7,7 @@ import {
   situacaoColor,
   calcularDiasCobrados,
   somarDiasISO,
+  calcularValorPeriodoCalendario,
 } from "@/lib/calculos";
 import Layout from "@/components/Layout";
 import { Button } from "@/components/ui/button";
@@ -39,6 +40,7 @@ type ClienteResumo = {
 
 type EquipamentoResumo = {
   id: string;
+  nome?: string | null;
   valor_diaria?: number | string | null;
 };
 
@@ -165,6 +167,37 @@ function calcularValorLocacaoPorItens(
   };
 }
 
+function valorItemAte(
+  item: ItemLocacaoComData,
+  quantidade: number,
+  inicioPadrao: string,
+  fim: string,
+  feriados: DiaNaoCobradoItem[],
+  cobrarDomingo: boolean
+) {
+  const inicio = item.data_inicio_cobranca || inicioPadrao;
+  const valor = Number(item.valor_diaria_fechado || 0);
+  if (normalizarTipo(item.tipo_cobranca) === "mensal") {
+    return calcularValorPeriodoCalendario({
+      tipo: "mensal",
+      quantidade,
+      valorPeriodo: valor,
+      valorDiariaExtra: Number(item.equipamentos?.valor_diaria || 0),
+      inicio,
+      fim,
+      feriados: feriados as never,
+      cobrarDomingo,
+    }).total;
+  }
+  const dias = calcularDiasCobrados(
+    new Date(inicio + "T12:00:00"),
+    new Date(fim + "T12:00:00"),
+    feriados as never,
+    cobrarDomingo
+  );
+  return quantidade * valor * dias;
+}
+
 export default function DevolucaoPage() {
   const { statusFinanceiro, role } = useAuth();
 
@@ -180,6 +213,9 @@ export default function DevolucaoPage() {
   const [clienteFicouDevendo, setClienteFicouDevendo] = useState(false);
   const [dataVencimentoDebito, setDataVencimentoDebito] = useState("");
   const [observacaoDebito, setObservacaoDebito] = useState("");
+  // Devolução parcial: quantas peças de cada item o cliente está devolvendo.
+  const [modoParcial, setModoParcial] = useState(false);
+  const [qtdDevolver, setQtdDevolver] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
@@ -206,6 +242,7 @@ export default function DevolucaoPage() {
               *,
               equipamentos(
                 id,
+                nome,
                 valor_diaria
               )
             )
@@ -255,6 +292,8 @@ export default function DevolucaoPage() {
     setClienteFicouDevendo(false);
     setDataVencimentoDebito("");
     setObservacaoDebito("");
+    setModoParcial(false);
+    setQtdDevolver({});
     setBaixaOpen(true);
   }
 
@@ -302,7 +341,125 @@ export default function DevolucaoPage() {
     descontoBaixa,
   ]);
 
+  const parcialPreview = useMemo(() => {
+    if (!modoParcial || !selectedLocacao || !dataDevolucao) return null;
+    const cobrarDomingo = !!selectedLocacao.cobrar_domingo;
+    let pecasDevolvidas = 0;
+    let valorPecas = 0;
+    let novoTotalOriginal = 0;
+
+    for (const item of selectedLocacao.itens_locacao || []) {
+      const total = Number(item.quantidade_locada || 0);
+      const devolver = Math.min(total, Math.max(0, Number(qtdDevolver[item.id || ""] || 0)));
+      if (devolver > 0) {
+        pecasDevolvidas += devolver;
+        valorPecas += valorItemAte(item, devolver, selectedLocacao.data_inicio, dataDevolucao, feriados, cobrarDomingo);
+      }
+      const restante = total - devolver;
+      if (restante > 0) {
+        novoTotalOriginal += valorItemAte(
+          item,
+          restante,
+          selectedLocacao.data_inicio,
+          selectedLocacao.data_previsao_entrega,
+          feriados,
+          cobrarDomingo
+        );
+      }
+    }
+
+    const pecasTotais = (selectedLocacao.itens_locacao || []).reduce(
+      (a, i) => a + Number(i.quantidade_locada || 0),
+      0
+    );
+    const valorTotal = valorPecas + valorAvaria - descontoBaixa;
+    novoTotalOriginal +=
+      Number(selectedLocacao.taxa_entrega || 0) -
+      Number(selectedLocacao.valor_desconto || 0);
+
+    return {
+      pecasDevolvidas,
+      pecasRestantes: pecasTotais - pecasDevolvidas,
+      valorPecas,
+      valorTotal,
+      novoTotalOriginal,
+    };
+  }, [modoParcial, selectedLocacao, dataDevolucao, qtdDevolver, feriados, valorAvaria, descontoBaixa]);
+
+  async function handleDevolucaoParcial() {
+    if (!selectedLocacao || !parcialPreview) {
+      toast.error("Preencha a data de devolução");
+      return;
+    }
+    if (parcialPreview.pecasDevolvidas <= 0) {
+      toast.error("Informe quantas peças o cliente está devolvendo");
+      return;
+    }
+    if (parcialPreview.pecasRestantes <= 0) {
+      toast.error("Todas as peças foram devolvidas: use a devolução completa");
+      return;
+    }
+    if (clienteFicouDevendo && !dataVencimentoDebito) {
+      toast.error("Informe a data de vencimento do débito.");
+      return;
+    }
+
+    try {
+      setSaving(true);
+      const itens = (selectedLocacao.itens_locacao || [])
+        .map((i) => ({ item_id: i.id, quantidade: Number(qtdDevolver[i.id || ""] || 0) }))
+        .filter((i) => i.item_id && i.quantidade > 0);
+
+      // registrar_devolucao_parcial ainda não está nos tipos gerados do Supabase.
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const { data, error } = await (supabase.rpc as any)("registrar_devolucao_parcial", {
+        p_locacao_id: selectedLocacao.id,
+        p_itens: itens,
+        p_data_devolucao: dataDevolucao,
+        p_valor_avaria: valorAvaria,
+        p_valor_total: parcialPreview.valorTotal,
+        p_valor_pago: clienteFicouDevendo ? 0 : parcialPreview.valorTotal,
+        p_novo_total_original: parcialPreview.novoTotalOriginal,
+        p_conta_receber:
+          clienteFicouDevendo && parcialPreview.valorTotal > 0
+            ? {
+                cliente_nome: selectedLocacao.clientes?.nome_completo || null,
+                valor: parcialPreview.valorTotal,
+                data_vencimento: dataVencimentoDebito,
+                observacao: observacaoDebito.trim() || null,
+              }
+            : null,
+      });
+
+      if (error) {
+        console.error("Erro na devolução parcial:", error);
+        toast.error(error.message || "Erro ao registrar devolução parcial");
+        return;
+      }
+
+      toast.success(
+        `Devolução parcial registrada (#${data?.numero_contrato_parcial}). ${data?.pecas_restantes} peça(s) continuam alugadas.`
+      );
+      setBaixaOpen(false);
+      setSelectedLocacao(null);
+      setClienteFicouDevendo(false);
+      setModoParcial(false);
+      setQtdDevolver({});
+      await fetchData();
+    } catch (error) {
+      console.error(error);
+      toast.error("Erro inesperado na devolução parcial");
+    } finally {
+      setSaving(false);
+    }
+  }
+
   async function handleBaixa() {
+    if (modoParcial) {
+      await handleDevolucaoParcial();
+      return;
+    }
+
     if (!selectedLocacao || !dataDevolucao || !baixaPreview) {
       toast.error("Preencha a data de devolução");
       return;
@@ -503,6 +660,71 @@ export default function DevolucaoPage() {
                   </p>
                 </div>
 
+                <div className="grid grid-cols-2 gap-2 rounded-2xl bg-secondary p-1">
+                  {[
+                    { parcial: false, rotulo: "Devolução completa" },
+                    { parcial: true, rotulo: "Devolução parcial" },
+                  ].map((op) => (
+                    <button
+                      key={op.rotulo}
+                      type="button"
+                      onClick={() => {
+                        setModoParcial(op.parcial);
+                        setClienteFicouDevendo(false);
+                      }}
+                      className={`rounded-xl px-3 py-2 text-sm font-semibold transition ${
+                        modoParcial === op.parcial
+                          ? "bg-background text-foreground shadow"
+                          : "text-muted-foreground"
+                      }`}
+                    >
+                      {op.rotulo}
+                    </button>
+                  ))}
+                </div>
+
+                {modoParcial && (
+                  <div className="space-y-2 rounded-2xl border border-border p-3">
+                    <p className="text-sm font-medium text-foreground">
+                      Quantas peças o cliente está devolvendo?
+                    </p>
+                    {(selectedLocacao.itens_locacao || []).map((item) => (
+                      <div key={item.id} className="flex items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="truncate text-sm text-foreground">
+                            {item.equipamentos?.nome || "Equipamento"}
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            Alugadas: {item.quantidade_locada}
+                          </p>
+                        </div>
+                        <Input
+                          className="w-24 rounded-[30px] text-center"
+                          type="number"
+                          min={0}
+                          max={Number(item.quantidade_locada || 0)}
+                          value={qtdDevolver[item.id || ""] ?? ""}
+                          placeholder="0"
+                          aria-label={`Devolver ${item.equipamentos?.nome || "item"}`}
+                          onChange={(e) =>
+                            setQtdDevolver((prev) => ({
+                              ...prev,
+                              [item.id || ""]: Math.min(
+                                Number(item.quantidade_locada || 0),
+                                Math.max(0, parseInt(e.target.value) || 0)
+                              ),
+                            }))
+                          }
+                        />
+                      </div>
+                    ))}
+                    <p className="text-xs text-muted-foreground">
+                      As peças devolvidas são cobradas até a data da devolução e
+                      viram um contrato finalizado. O restante continua alugado.
+                    </p>
+                  </div>
+                )}
+
                 <div className="space-y-2">
                   <Label className="text-foreground">Data da devolução</Label>
                   <Input
@@ -539,7 +761,31 @@ export default function DevolucaoPage() {
                   />
                 </div>
 
-                {baixaPreview && (
+                {modoParcial && parcialPreview && (
+                  <div className="space-y-2 rounded-2xl border border-primary/20 bg-primary/5 p-4">
+                    <div className="flex justify-between text-sm">
+                      <span className="text-muted-foreground">Peças devolvidas</span>
+                      <span className="font-medium text-foreground">{parcialPreview.pecasDevolvidas}</span>
+                    </div>
+                    <div className="flex justify-between text-sm">
+                      <span className="text-muted-foreground">Continuam alugadas</span>
+                      <span className="font-medium text-foreground">{parcialPreview.pecasRestantes}</span>
+                    </div>
+                    <div className="flex justify-between text-sm">
+                      <span className="text-muted-foreground">Valor das peças devolvidas</span>
+                      <span className="font-medium text-foreground">{formatCurrency(parcialPreview.valorPecas)}</span>
+                    </div>
+                    <div className="flex justify-between border-t border-border pt-2 text-sm">
+                      <span className="font-medium text-foreground">A pagar agora</span>
+                      <span className="font-bold text-primary">{formatCurrency(parcialPreview.valorTotal)}</span>
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      A entrada já paga continua no contrato original.
+                    </p>
+                  </div>
+                )}
+
+                {!modoParcial && baixaPreview && (
                   <div className="space-y-2 rounded-2xl border border-primary/20 bg-primary/5 p-4">
                     <div className="flex justify-between text-sm">
                       <span className="text-muted-foreground">
@@ -597,7 +843,8 @@ export default function DevolucaoPage() {
                   </div>
                 )}
 
-                {baixaPreview && baixaPreview.saldo > 0 && (
+                {((!modoParcial && baixaPreview && baixaPreview.saldo > 0) ||
+                  (modoParcial && parcialPreview && parcialPreview.valorTotal > 0)) && (
                   <div className="space-y-4 rounded-2xl border border-border bg-secondary p-4">
                     <label className="flex cursor-pointer items-center gap-3 text-sm text-foreground">
                       <input
@@ -618,7 +865,11 @@ export default function DevolucaoPage() {
                           </Label>
                           <Input
                             className="rounded-[30px]"
-                            value={formatCurrency(baixaPreview.saldo)}
+                            value={formatCurrency(
+                              modoParcial
+                                ? parcialPreview?.valorTotal || 0
+                                : baixaPreview?.saldo || 0
+                            )}
                             disabled
                           />
                         </div>
